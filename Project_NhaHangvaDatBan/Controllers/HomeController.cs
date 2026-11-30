@@ -99,12 +99,21 @@ INSERT INTO dbo.DatBan
     (MaNguoiDung, MaNhaHang, TenNguoiDat, NgayGioDatBan, SoLuongKhach,
      SoDienThoaiLienHe, YeuCauDacBiet, TrangThai)
 OUTPUT INSERTED.MaDatBan
-SELECT NULL, n.MaNhaHang, @TenNguoiDat, @NgayGioDatBan, @SoLuongKhach,
+SELECT @MaNguoiDung, n.MaNhaHang, @TenNguoiDat, @NgayGioDatBan, @SoLuongKhach,
        @SoDienThoaiLienHe, NULLIF(@YeuCauDacBiet, N''), N'Chờ xác nhận'
 FROM dbo.NhaHang AS n
 WHERE n.TenNhaHang = @TenNhaHang
   AND n.TrangThai = 1;";
 
+                    int loggedInUserId;
+
+                    object userIdValue = int.TryParse(
+                        Convert.ToString(Session["UserID"]),
+                        out loggedInUserId)
+                            ? (object)loggedInUserId
+                            : DBNull.Value;
+
+                    command.Parameters.Add("@MaNguoiDung", SqlDbType.Int).Value = userIdValue;
                     command.Parameters.Add("@TenNhaHang", SqlDbType.NVarChar, 160).Value = restaurantName;
                     command.Parameters.Add("@TenNguoiDat", SqlDbType.NVarChar, 120).Value = bookingName;
                     command.Parameters.Add("@NgayGioDatBan", SqlDbType.DateTime2).Value = bookingDateTime;

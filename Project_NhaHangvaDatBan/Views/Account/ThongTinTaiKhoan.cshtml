@@ -1,0 +1,52 @@
+﻿@model Project_NhaHangvaDatBan.Models.AccountProfileViewModel
+
+@{
+    ViewBag.Title = "Thông tin tài khoản";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container py-5" style="max-width: 760px;">
+    <a href="@Url.Action("LichSuDatCho", "Account")"
+       class="text-decoration-none">
+        ← Quay lại lịch sử đặt chỗ
+    </a>
+
+    <div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
+        <h2 class="mb-4">Thông tin tài khoản</h2>
+
+        @if (TempData["ProfileSuccess"] != null)
+        {
+            <div class="alert alert-success">
+                @TempData["ProfileSuccess"]
+            </div>
+        }
+
+        @using (Html.BeginForm("ThongTinTaiKhoan", "Account", FormMethod.Post))
+        {
+            @Html.AntiForgeryToken()
+            @Html.ValidationSummary(false, "", new { @class = "text-danger mb-3" })
+
+            <div class="mb-3">
+                @Html.LabelFor(m => m.HoTen, "Họ và tên", new { @class = "form-label" })
+                @Html.TextBoxFor(m => m.HoTen, new { @class = "form-control" })
+                @Html.ValidationMessageFor(m => m.HoTen, "", new { @class = "text-danger" })
+            </div>
+
+            <div class="mb-3">
+                @Html.LabelFor(m => m.Email, "Email", new { @class = "form-label" })
+                @Html.TextBoxFor(m => m.Email, new { @class = "form-control", type = "email" })
+                @Html.ValidationMessageFor(m => m.Email, "", new { @class = "text-danger" })
+            </div>
+
+            <div class="mb-4">
+                @Html.LabelFor(m => m.SoDienThoai, "Số điện thoại", new { @class = "form-label" })
+                @Html.TextBoxFor(m => m.SoDienThoai, new { @class = "form-control", type = "tel" })
+                @Html.ValidationMessageFor(m => m.SoDienThoai, "", new { @class = "text-danger" })
+            </div>
+
+            <button type="submit" class="btn btn-food">
+                Lưu thay đổi
+            </button>
+        }
+    </div>
+</div>
