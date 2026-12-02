@@ -127,6 +127,7 @@
     </Compile>
     <Compile Include="Models\AccountProfileViewModel.cs" />
     <Compile Include="Models\BookingHistoryItem.cs" />
+    <Compile Include="Models\Project_NhaHangvaDatBan.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -185,6 +186,7 @@
     <Content Include="Views\Home\Index.cshtml" />
     <Content Include="Views\Account\LichSuDatCho.cshtml" />
     <Content Include="Views\Account\ThongTinTaiKhoan.cshtml" />
+    <Content Include="Views\Home\DanhSachNhaHang.cshtml" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="App_Data\" />

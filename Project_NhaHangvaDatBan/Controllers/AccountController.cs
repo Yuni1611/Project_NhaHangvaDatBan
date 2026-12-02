@@ -7,11 +7,75 @@ using System.Data.SqlClient;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Web.Mvc;
+using System.Linq;
 
 namespace Project_NhaHangvaDatBan.Controllers
 {
+    
     public class AccountController : Controller
     {
+        private List<FavoriteRestaurantItem> GetSessionFavorites()
+        {
+            var list = Session["FavoriteRestaurants"] as List<FavoriteRestaurantItem>;
+            if (list == null)
+            {
+                list = new List<FavoriteRestaurantItem>();
+                Session["FavoriteRestaurants"] = list;
+            }
+            return list;
+        }
+
+        [HttpGet]
+        public JsonResult GetFavorites()
+        {
+            int userId;
+            if (!int.TryParse(Convert.ToString(Session["UserID"]), out userId))
+            {
+                return Json(new { success = false, items = new object[0] }, JsonRequestBehavior.AllowGet);
+            }
+
+            return Json(new { success = true, items = GetSessionFavorites() }, JsonRequestBehavior.AllowGet);
+        }
+
+        [HttpPost]
+        public JsonResult ToggleFavorite(string id, string name, string meta, string image)
+        {
+            int userId;
+            if (!int.TryParse(Convert.ToString(Session["UserID"]), out userId))
+            {
+                return Json(new { success = false, requireLogin = true });
+            }
+
+            id = (id ?? "").Trim();
+            if (string.IsNullOrEmpty(id))
+            {
+                return Json(new { success = false, message = "Thiếu mã nhà hàng." });
+            }
+
+            var list = GetSessionFavorites();
+            var existing = list.FirstOrDefault(x => x.Id == id);
+            bool isSaved;
+
+            if (existing != null)
+            {
+                list.Remove(existing);
+                isSaved = false;
+            }
+            else
+            {
+                list.Add(new FavoriteRestaurantItem
+                {
+                    Id = id,
+                    Name = (name ?? "").Trim(),
+                    Meta = (meta ?? "").Trim(),
+                    Image = (image ?? "").Trim()
+                });
+                isSaved = true;
+            }
+
+            Session["FavoriteRestaurants"] = list;
+            return Json(new { success = true, isSaved = isSaved });
+        }
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult DangNhap(string EmailOrPhone, string MatKhau, string returnUrl)

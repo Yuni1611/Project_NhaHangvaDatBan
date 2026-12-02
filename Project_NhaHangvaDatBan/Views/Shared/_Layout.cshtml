@@ -15,6 +15,19 @@
             font-family: "Segoe UI", Arial, sans-serif;
         }
 
+        /* Thanh tiến trình màu cam chạy ngang ở mép trên khi lướt trang */
+        .scroll-progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 0%;
+            height: 4px;
+            background: linear-gradient(90deg, #ff7a3d, #e05224);
+            z-index: 1060;
+            transition: width 0.08s ease-out;
+            pointer-events: none;
+        }
+
         .food-navbar {
             background-color: #642b1c;
             box-shadow: 0 3px 14px rgba(50, 20, 10, .2);
@@ -261,9 +274,271 @@
                 background-color: #b05b3a;
                 color: #fff;
             }
+
+        /* Đăng nhập nhanh bằng Facebook, Google, Apple */
+        .social-login-divider {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 14px 0 10px;
+            color: #4a3f34;
+            font-size: 0.84rem;
+            font-weight: 500;
+        }
+
+            .social-login-divider::before,
+            .social-login-divider::after {
+                content: "";
+                flex: 1;
+                height: 1px;
+                background: rgba(59, 49, 39, 0.25);
+            }
+
+        .social-login-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .social-login-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            height: 38px;
+            padding: 0 8px;
+            border-radius: 9px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid rgba(59, 49, 39, 0.25);
+            background: rgba(255, 252, 246, 0.88);
+            color: #3b3127;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+
+            .social-login-btn:hover {
+                transform: translateY(-1px);
+                background: rgba(255, 253, 249, 0.98);
+                box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+            }
+
+            .social-login-btn.btn-fb .social-icon {
+                color: #1877f2;
+                font-weight: 800;
+                font-size: 1rem;
+            }
+
+            .social-login-btn.btn-gg .social-icon {
+                color: #ea4335;
+                font-weight: 800;
+                font-size: 0.92rem;
+            }
+
+            .social-login-btn.btn-apple {
+                background: rgba(29, 27, 26, 0.92);
+                color: #fff;
+                border-color: rgba(29, 27, 26, 0.92);
+            }
+
+                .social-login-btn.btn-apple:hover {
+                    background: #1d1b1a;
+                    color: #fff;
+                }
+
+        @@media (max-width: 380px) {
+            .social-login-group {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Bong bóng chat góp ý nổi ở góc dưới bên phải */
+        .feedback-fab {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            z-index: 1055;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 16px;
+            border: none;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #c26a48, #a94321);
+            color: #fff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            box-shadow: 0 10px 24px rgba(50, 20, 10, 0.28);
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+
+            .feedback-fab:hover {
+                transform: translateY(-2px);
+                background: linear-gradient(135deg, #b05b3a, #873317);
+                box-shadow: 0 14px 28px rgba(50, 20, 10, 0.34);
+            }
+
+        /* Khung cửa sổ góp ý bật lên từ bong bóng */
+        .feedback-popup {
+            position: fixed;
+            right: 22px;
+            bottom: 80px;
+            width: 340px;
+            max-width: calc(100vw - 32px);
+            z-index: 1056;
+            background: #fffcf8;
+            border: 1px solid #e3d3c4;
+            border-radius: 14px;
+            box-shadow: 0 18px 40px rgba(48, 35, 29, 0.24);
+            overflow: hidden;
+            display: none;
+            animation: feedbackPopIn 0.18s ease-out;
+        }
+
+            .feedback-popup.is-open {
+                display: block;
+            }
+
+        @@keyframes feedbackPopIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.98);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .feedback-popup-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 14px;
+            background: #642b1c;
+            color: #fff;
+        }
+
+        .feedback-popup-title {
+            margin: 0;
+            font-size: 0.98rem;
+            font-weight: 700;
+        }
+
+        .feedback-close-btn {
+            background: transparent;
+            border: none;
+            color: #ffd9b4;
+            font-size: 1.25rem;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0 4px;
+        }
+
+            .feedback-close-btn:hover {
+                color: #fff;
+            }
+
+        .feedback-popup-body {
+            padding: 14px;
+        }
+
+        .feedback-field {
+            margin-bottom: 10px;
+        }
+
+        .feedback-label {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #30231d;
+        }
+
+        .feedback-input,
+        .feedback-select,
+        .feedback-textarea {
+            width: 100%;
+            border: 1px solid #d5c2b2;
+            border-radius: 8px;
+            background: #fff;
+            color: #30231d;
+            font-size: 0.88rem;
+            padding: 7px 10px;
+        }
+
+            .feedback-input:focus,
+            .feedback-select:focus,
+            .feedback-textarea:focus {
+                outline: none;
+                border-color: #a94321;
+                box-shadow: 0 0 0 3px rgba(169, 67, 33, 0.14);
+            }
+
+        .feedback-textarea {
+            min-height: 84px;
+            resize: vertical;
+        }
+
+        .feedback-submit-btn {
+            width: 100%;
+            border: none;
+            border-radius: 8px;
+            padding: 9px 12px;
+            background: #a94321;
+            color: #fff;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+            .feedback-submit-btn:hover {
+                background: #873317;
+            }
+
+        .feedback-status {
+            margin-top: 8px;
+            font-size: 0.82rem;
+            border-radius: 7px;
+            padding: 7px 9px;
+            display: none;
+        }
+
+            .feedback-status.is-success {
+                display: block;
+                background: #edf7ed;
+                color: #1e5624;
+                border: 1px solid #b7dfb9;
+            }
+
+            .feedback-status.is-error {
+                display: block;
+                background: #fdecec;
+                color: #8f2424;
+                border: 1px solid #f2bcbc;
+            }
+
+        @@media (max-width: 575.98px) {
+            .feedback-fab {
+                right: 14px;
+                bottom: 14px;
+                padding: 10px 13px;
+                font-size: 0.88rem;
+            }
+
+            .feedback-popup {
+                right: 14px;
+                bottom: 68px;
+            }
+        }
     </style>
 </head>
 <body id="top">
+    <div id="scrollProgressBar" class="scroll-progress-bar"></div>
+
     <nav class="navbar navbar-expand-lg navbar-dark fixed-top food-navbar">
         <div class="container">
             <a class="navbar-brand" href="@Url.Action("Index", "Home")">
@@ -330,8 +605,6 @@
                                 Xin chào, @Session["UserName"]
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
-                                <li><a class="dropdown-item" href="@Url.Action("LichSuDatBan", "DatBan")">Lịch sử đặt bàn</a></li>
-                                <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item text-danger" href="@Url.Action("DangXuat", "Account")">Đăng xuất</a></li>
                             </ul>
                         </li>
@@ -500,6 +773,28 @@
 
                                     <button type="submit" class="btn food-glass-btn shadow-sm">Đăng nhập</button>
 
+                                    <!-- Đăng nhập nhanh bằng Facebook, Google, Apple -->
+                                    <div class="social-login-divider">
+                                        <span>Hoặc đăng nhập bằng</span>
+                                    </div>
+
+                                    <div class="social-login-group">
+                                        <button type="button" class="social-login-btn btn-fb" data-provider="Facebook">
+                                            <span class="social-icon" aria-hidden="true">f</span>
+                                            <span>Facebook</span>
+                                        </button>
+
+                                        <button type="button" class="social-login-btn btn-gg" data-provider="Google">
+                                            <span class="social-icon" aria-hidden="true">G</span>
+                                            <span>Google</span>
+                                        </button>
+
+                                        <button type="button" class="social-login-btn btn-apple" data-provider="Apple">
+                                            <span class="social-icon" aria-hidden="true"></span>
+                                            <span>Apple</span>
+                                        </button>
+                                    </div>
+
                                     <div class="text-center mt-3 pt-1 d-flex flex-column gap-1">
                                         <a href="javascript:void(0);" onclick="switchAccountTab('quenmatkhau')" class="small text-decoration-none" style="color: #3b3127;">Quên mật khẩu?</a>
                                         <a href="javascript:void(0);" onclick="switchAccountTab('dangky')" class="small text-decoration-none fw-semibold" style="color: #3b3127;">Tạo tài khoản mới</a>
@@ -622,95 +917,260 @@
         </div>
     </div>
 
+    <!-- Bong bóng chat góp ý kiến -->
+    <button type="button"
+            id="feedbackFabBtn"
+            class="feedback-fab"
+            aria-expanded="false"
+            aria-controls="feedbackPopupBox"
+            title="Gửi góp ý cho FoodTable">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round"
+             stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            <path d="M8 10h8"></path>
+            <path d="M8 14h5"></path>
+        </svg>
+        <span>Góp ý</span>
+    </button>
+
+    <div id="feedbackPopupBox" class="feedback-popup" role="dialog" aria-label="Gửi góp ý cho FoodTable">
+        <div class="feedback-popup-header">
+            <h3 class="feedback-popup-title">Góp ý cho FoodTable</h3>
+            <button type="button" id="feedbackCloseBtn" class="feedback-close-btn" aria-label="Đóng hộp góp ý">&times;</button>
+        </div>
+
+        <form id="feedbackForm" class="feedback-popup-body">
+            <div class="feedback-field">
+                <label for="feedbackTopic" class="feedback-label">Chủ đề góp ý</label>
+                <select id="feedbackTopic" name="topic" class="feedback-select">
+                    <option value="Giao diện & Trải nghiệm">Giao diện &amp; Trải nghiệm</option>
+                    <option value="Danh sách nhà hàng & Bộ lọc">Danh sách nhà hàng &amp; Bộ lọc</option>
+                    <option value="Đặt bàn & Tài khoản">Đặt bàn &amp; Tài khoản</option>
+                    <option value="Ý kiến khác">Ý kiến khác</option>
+                </select>
+            </div>
+
+            <div class="feedback-field">
+                <label for="feedbackMessage" class="feedback-label">Nội dung góp ý *</label>
+                <textarea id="feedbackMessage"
+                          name="message"
+                          class="feedback-textarea"
+                          placeholder="Chia sẻ cảm nhận hoặc đề xuất cải thiện cho FoodTable..."
+                          required></textarea>
+            </div>
+
+            <div class="feedback-field">
+                <label for="feedbackContact" class="feedback-label">Tên hoặc liên hệ (không bắt buộc)</label>
+                <input type="text"
+                       id="feedbackContact"
+                       name="contact"
+                       class="feedback-input"
+                       placeholder="Ví dụ: Minh Anh / 09xx..." />
+            </div>
+
+            <button type="submit" class="feedback-submit-btn">Gửi góp ý</button>
+            <div id="feedbackStatus" class="feedback-status" role="status" aria-live="polite"></div>
+        </form>
+    </div>
+
     @Scripts.Render("~/bundles/jquery")
     <script src="@Url.Content("~/Scripts/bootstrap.bundle.js")"></script>
     @RenderSection("scripts", required: false)
 
     <script>
-                                                     function toggleInputPass(inputId) {
-                                                            var input = document.getElementById(inputId);
-                                                            if (input) {
-                                                                var currentType = input.getAttribute('type');
-                                                                input.setAttribute('type', currentType === 'password' ? 'text' : 'password');
-                                                            }
-                                                        }
+        (function () {
+            var progressBar = document.getElementById("scrollProgressBar");
+            if (!progressBar) return;
 
-                                                        function switchAccountTab(tabName) {
-                                                            var loginSec = document.getElementById('sectionDangNhap');
-                                                            var regSec = document.getElementById('sectionDangKy');
-                                                            var forgotSec = document.getElementById('sectionQuenMatKhau');
+            function updateScrollProgress() {
+                var scrollTop = window.scrollY || document.documentElement.scrollTop;
+                var docHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+                var percent = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+                progressBar.style.width = Math.min(100, Math.max(0, percent)) + "%";
+            }
 
-                                                            if (loginSec) loginSec.style.display = (tabName === 'dangnhap') ? 'block' : 'none';
-                                                            if (regSec) regSec.style.display = (tabName === 'dangky') ? 'block' : 'none';
-                                                            if (forgotSec) forgotSec.style.display = (tabName === 'quenmatkhau') ? 'block' : 'none';
-                                                        }
+            window.addEventListener("scroll", updateScrollProgress, { passive: true });
+            window.addEventListener("resize", updateScrollProgress);
+            updateScrollProgress();
+        })();
 
-                                                        document.addEventListener("click", function (e) {
-                                                            var trigger = e.target.closest('[data-bs-target="#loginModal"]');
-                                                            if (!trigger) return;
-                                                            e.preventDefault();
+        (function () {
+            var fabBtn = document.getElementById("feedbackFabBtn");
+            var popupBox = document.getElementById("feedbackPopupBox");
+            var closeBtn = document.getElementById("feedbackCloseBtn");
+            var form = document.getElementById("feedbackForm");
+            var topicInput = document.getElementById("feedbackTopic");
+            var messageInput = document.getElementById("feedbackMessage");
+            var contactInput = document.getElementById("feedbackContact");
+            var statusBox = document.getElementById("feedbackStatus");
 
-                                                            var modalEl = document.getElementById("loginModal");
-                                                            if (!modalEl) return;
+            if (!fabBtn || !popupBox || !form) return;
 
-                                                            switchAccountTab("dangnhap");
+            function setPopupOpen(isOpen) {
+                popupBox.classList.toggle("is-open", isOpen);
+                fabBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+                if (isOpen && messageInput) {
+                    setTimeout(function () {
+                        messageInput.focus();
+                    }, 60);
+                }
+            }
 
-                                                            if (window.bootstrap && window.bootstrap.Modal) {
-                                                                window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
-                                                            } else {
-                                                                modalEl.classList.add("show");
-                                                                modalEl.style.display = "block";
-                                                            }
-                                                        });
+            function showStatus(type, text) {
+                if (!statusBox) return;
+                statusBox.className = "feedback-status " + (type === "success" ? "is-success" : "is-error");
+                statusBox.textContent = text;
+            }
 
-                                                        document.addEventListener("DOMContentLoaded", function () {
-                                                            var modalEl = document.getElementById('loginModal');
-                                                            if (!modalEl) return;
+            fabBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var isCurrentlyOpen = popupBox.classList.contains("is-open");
+                setPopupOpen(!isCurrentlyOpen);
+            });
 
-                                                            var shouldOpen = modalEl.getAttribute('data-should-open') === 'true';
-                                                            if (!shouldOpen) return;
+            if (closeBtn) {
+                closeBtn.addEventListener("click", function () {
+                    setPopupOpen(false);
+                });
+            }
 
-                                                            var openTab = modalEl.getAttribute('data-open-tab') || 'dangnhap';
-                                                            if (modalEl.getAttribute('data-has-reg-error') === 'true') openTab = 'dangky';
-                                                            if (modalEl.getAttribute('data-has-forgot-error') === 'true') openTab = 'quenmatkhau';
+            document.addEventListener("click", function (e) {
+                if (!popupBox.classList.contains("is-open")) return;
+                var target = e.target;
+                if (target instanceof Node && !popupBox.contains(target) && !fabBtn.contains(target)) {
+                    setPopupOpen(false);
+                }
+            });
 
-                                                            switchAccountTab(openTab);
+            document.addEventListener("keydown", function (e) {
+                if (e.key === "Escape" && popupBox.classList.contains("is-open")) {
+                    setPopupOpen(false);
+                }
+            });
 
-                                                            if (window.bootstrap && window.bootstrap.Modal) {
-                                                                window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
-                                                            } else {
-                                                                modalEl.classList.add('show');
-                                                                modalEl.style.display = 'block';
-                                                            }
-                                                        });
-document.addEventListener("click", function (e) {
-    var bookingBtn = e.target.closest("#btnDatChoCuaToi");
-    if (!bookingBtn) return;
+            form.addEventListener("submit", function (e) {
+                e.preventDefault();
 
-    var isLoggedIn = bookingBtn.getAttribute("data-logged-in") === "true";
-    if (!isLoggedIn) {
-        e.preventDefault();
+                var message = messageInput ? messageInput.value.trim() : "";
+                if (!message) {
+                    showStatus("error", "Bạn vui lòng nhập nội dung góp ý trước khi gửi.");
+                    if (messageInput) messageInput.focus();
+                    return;
+                }
 
-        var returnInput = document.getElementById("loginReturnUrl");
-        if (returnInput) {
-            returnInput.value = bookingBtn.getAttribute("href");
+                var entry = {
+                    topic: topicInput ? topicInput.value : "Ý kiến khác",
+                    message: message,
+                    contact: contactInput ? contactInput.value.trim() : "",
+                    page: window.location.pathname,
+                    createdAt: new Date().toISOString()
+                };
+
+                try {
+                    var storageKey = "foodtable_user_feedbacks";
+                    var existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
+                    if (!Array.isArray(existing)) existing = [];
+                    existing.push(entry);
+                    localStorage.setItem(storageKey, JSON.stringify(existing));
+                } catch (err) {
+                    // Bỏ qua nếu trình duyệt chặn localStorage
+                }
+
+                if (messageInput) messageInput.value = "";
+                if (contactInput) contactInput.value = "";
+                showStatus("success", "Cảm ơn bạn đã góp ý cho FoodTable!");
+            });
+        })();
+
+        function toggleInputPass(inputId) {
+            var input = document.getElementById(inputId);
+            if (input instanceof HTMLInputElement) {
+                var currentType = input.getAttribute("type");
+                input.setAttribute("type", currentType === "password" ? "text" : "password");
+            }
         }
 
-        if (typeof switchAccountTab === "function") {
-            switchAccountTab("dangnhap");
+        function switchAccountTab(tabName) {
+            var loginSec = document.getElementById("sectionDangNhap");
+            var regSec = document.getElementById("sectionDangKy");
+            var forgotSec = document.getElementById("sectionQuenMatKhau");
+
+            if (loginSec instanceof HTMLElement) loginSec.style.display = (tabName === "dangnhap") ? "block" : "none";
+            if (regSec instanceof HTMLElement) regSec.style.display = (tabName === "dangky") ? "block" : "none";
+            if (forgotSec instanceof HTMLElement) forgotSec.style.display = (tabName === "quenmatkhau") ? "block" : "none";
         }
 
-        var modalEl = document.getElementById("loginModal");
-        if (modalEl) {
-            if (window.bootstrap && window.bootstrap.Modal) {
-                window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        function showBootstrapModal(modalEl) {
+            if (!(modalEl instanceof HTMLElement)) return;
+            var win = window;
+            if (win.bootstrap && win.bootstrap.Modal) {
+                win.bootstrap.Modal.getOrCreateInstance(modalEl).show();
             } else {
                 modalEl.classList.add("show");
                 modalEl.style.display = "block";
             }
         }
-    }
-});
-    </script> 
+
+        document.addEventListener("click", function (e) {
+            var targetEl = e.target instanceof Element ? e.target : null;
+            var trigger = targetEl ? targetEl.closest('[data-bs-target="#loginModal"]') : null;
+            if (!trigger) return;
+            e.preventDefault();
+
+            var modalEl = document.getElementById("loginModal");
+            if (!modalEl) return;
+
+            switchAccountTab("dangnhap");
+            showBootstrapModal(modalEl);
+        });
+
+        document.addEventListener("DOMContentLoaded", function () {
+            var modalEl = document.getElementById("loginModal");
+            if (!modalEl) return;
+
+            var shouldOpen = modalEl.getAttribute("data-should-open") === "true";
+            if (!shouldOpen) return;
+
+            var openTab = modalEl.getAttribute("data-open-tab") || "dangnhap";
+            if (modalEl.getAttribute("data-has-reg-error") === "true") openTab = "dangky";
+            if (modalEl.getAttribute("data-has-forgot-error") === "true") openTab = "quenmatkhau";
+
+            switchAccountTab(openTab);
+            showBootstrapModal(modalEl);
+        });
+
+        document.addEventListener("click", function (e) {
+            var targetEl = e.target instanceof Element ? e.target : null;
+            var bookingBtn = targetEl ? targetEl.closest("#btnDatChoCuaToi") : null;
+            if (!bookingBtn) return;
+
+            var isLoggedIn = bookingBtn.getAttribute("data-logged-in") === "true";
+            if (!isLoggedIn) {
+                e.preventDefault();
+
+                var returnInput = document.getElementById("loginReturnUrl");
+                if (returnInput instanceof HTMLInputElement) {
+                    returnInput.value = bookingBtn.getAttribute("href") || "";
+                }
+
+                switchAccountTab("dangnhap");
+
+                var modalEl = document.getElementById("loginModal");
+                if (modalEl) {
+                    showBootstrapModal(modalEl);
+                }
+            }
+        });
+
+        document.addEventListener("click", function (e) {
+            var targetEl = e.target instanceof Element ? e.target : null;
+            var socialBtn = targetEl ? targetEl.closest(".social-login-btn") : null;
+            if (!socialBtn) return;
+
+            var provider = socialBtn.getAttribute("data-provider") || "tài khoản bên thứ ba";
+            alert("Đăng nhập bằng " + provider + " đang được cấu hình. Bạn có thể đăng nhập bằng Email/Số điện thoại và mật khẩu.");
+        });
+    </script>
 </body>
 </html>

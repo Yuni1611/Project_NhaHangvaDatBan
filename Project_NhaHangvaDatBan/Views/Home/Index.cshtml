@@ -938,6 +938,12 @@
     </p>
 </section>
 
+<div class="text-center mt-4 mb-2">
+    <a href="@Url.Action("DanhSachNhaHang", "Home")" class="btn btn-outline-danger btn-lg px-5 rounded-pill fw-semibold">
+        Xem tất cả nhà hàng →
+    </a>
+</div>
+
 @* Khu vực hiển thị ảnh, thông tin, món ăn và bản đồ của nhà hàng được chọn. *@
 <section id="chi-tiet"
          class="mt-4 d-none"
@@ -1461,14 +1467,72 @@
                 });
             });
 
-            // Đổi trạng thái nút Yêu thích khi khách bấm.
+            // Đồng bộ trạng thái nút Yêu thích khi tải trang
+            fetch('@Url.Action("GetFavorites", "Account")')
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    if (!data || !data.success || !Array.isArray(data.items)) return;
+                    const savedIds = data.items.map(function (item) { return item.Id; });
+
+                    document.querySelectorAll(".restaurant-item").forEach(function (card) {
+                        const btn = card.querySelector(".favorite-button");
+                        if (!btn) return;
+                        const isSaved = savedIds.includes(card.dataset.id || "");
+                        btn.dataset.saved = isSaved ? "true" : "false";
+                        btn.textContent = isSaved ? "♥ Đã lưu" : "♡ Yêu thích";
+                        btn.classList.toggle("btn-danger", isSaved);
+                        btn.classList.toggle("btn-outline-danger", !isSaved);
+                    });
+                })
+                .catch(function () { });
+
+            // Gửi lưu / bỏ lưu nhà hàng yêu thích lên server
             document.querySelectorAll(".favorite-button").forEach(function (button) {
                 button.addEventListener("click", function () {
-                    const isSaved = button.dataset.saved === "true";
-                    button.dataset.saved = isSaved ? "false" : "true";
-                    button.textContent = isSaved ? "♡ Yêu thích" : "♥ Đã lưu";
-                    button.classList.toggle("btn-danger", !isSaved);
-                    button.classList.toggle("btn-outline-danger", isSaved);
+                    const card = button.closest(".restaurant-item");
+                    if (!card) return;
+
+                    const titleEl = card.querySelector(".card-title");
+                    const metaEl = card.querySelector(".text-secondary.mb-2");
+                    const imgEl = card.querySelector(".card-img-top");
+
+                    const formData = new URLSearchParams();
+                    formData.append("id", card.dataset.id || "");
+                    formData.append("name", titleEl && titleEl.textContent ? titleEl.textContent.trim() : "");
+                    formData.append("meta", metaEl && metaEl.textContent ? metaEl.textContent.trim() : "");
+                    formData.append("image", imgEl ? (imgEl.getAttribute("src") || "") : "");
+
+                    fetch('@Url.Action("ToggleFavorite", "Account")', {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
+                        },
+                        body: formData.toString()
+                    })
+                        .then(function (res) { return res.json(); })
+                        .then(function (data) {
+                            if (data.requireLogin) {
+                                const modalEl = document.getElementById("loginModal");
+                                if (modalEl && typeof showBootstrapModal === "function") {
+                                    if (typeof switchAccountTab === "function") switchAccountTab("dangnhap");
+                                    showBootstrapModal(modalEl);
+                                } else {
+                                    alert("Vui lòng đăng nhập để lưu nhà hàng yêu thích.");
+                                }
+                                return;
+                            }
+
+                            if (data.success) {
+                                const isSaved = Boolean(data.isSaved);
+                                button.dataset.saved = isSaved ? "true" : "false";
+                                button.textContent = isSaved ? "♥ Đã lưu" : "♡ Yêu thích";
+                                button.classList.toggle("btn-danger", isSaved);
+                                button.classList.toggle("btn-outline-danger", !isSaved);
+                            }
+                        })
+                        .catch(function () {
+                            alert("Không thể cập nhật danh sách yêu thích lúc này.");
+                        });
                 });
             });
 
@@ -1484,17 +1548,55 @@
             const bookingTimeError = document.getElementById("bookingTimeError");
             const bookingMessage = document.getElementById("bookingMessage");
 
+            function addRestaurantOption(value, label) {
+                if (!bookingRestaurant || !value) return;
+                const exists = Array.from(bookingRestaurant.options).some(function (opt) {
+                    return opt.value === value;
+                });
+                if (!exists) {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = label || value;
+                    bookingRestaurant.appendChild(option);
+                }
+            }
+
             restaurantItems.forEach(function (item) {
                 const nameElement = item.querySelector(".card-title");
                 const metaElement = item.querySelector(".text-secondary.mb-2");
                 if (!nameElement) return;
 
                 const name = nameElement.textContent.trim();
-                const option = document.createElement("option");
-                option.value = name;
-                option.textContent = metaElement ? name + " — " + metaElement.textContent.trim() : name;
-                bookingRestaurant.appendChild(option);
+                const label = metaElement ? name + " — " + metaElement.textContent.trim() : name;
+                addRestaurantOption(name, label);
             });
+
+            // Nạp thêm các nhà hàng mới từ trang "Xem tất cả nhà hàng" (tối đa 20 nhà hàng tổng cộng)
+            const additionalRestaurants = [
+                { value: "Bếp Xưa Sài Gòn", label: "Bếp Xưa Sài Gòn — Quận 3 · Món Việt" },
+                { value: "Kyoto Ramen Bar", label: "Kyoto Ramen Bar — Quận 1 · Món Nhật" },
+                { value: "La Terrasse Bistro", label: "La Terrasse Bistro — Thủ Đức · Món Âu" },
+                { value: "Gangnam BBQ Garden", label: "Gangnam BBQ Garden — Quận 7 · Món Hàn" },
+                { value: "Dimsum Bảo Lộc", label: "Dimsum Bảo Lộc — Quận 5 · Món Hoa" },
+                { value: "Làng Chả Cá Phương Nam", label: "Làng Chả Cá Phương Nam — Phú Nhuận · Món Việt" },
+                { value: "Biển Xanh Seafood", label: "Biển Xanh Seafood — Quận 4 · Hải sản" },
+                { value: "Hotpot Story Sài Gòn", label: "Hotpot Story Sài Gòn — Quận 10 · Lẩu" },
+                { value: "Green Leaf Vegetarian", label: "Green Leaf Vegetarian — Quận 1 · Món Chay" }
+            ];
+
+            additionalRestaurants.forEach(function (item) {
+                if (bookingRestaurant.options.length - 1 < 20) {
+                    addRestaurantOption(item.value, item.label);
+                }
+            });
+
+            // Nếu đi từ trang "Xem tất cả nhà hàng" sang với tham số ?restaurant=...
+            const urlParams = new URLSearchParams(window.location.search);
+            const preselectedRestaurant = urlParams.get("restaurant");
+            if (preselectedRestaurant && bookingRestaurant) {
+                addRestaurantOption(preselectedRestaurant, preselectedRestaurant);
+                bookingRestaurant.value = preselectedRestaurant;
+            }
 
             // Khởi tạo ở bước 1 và chặn việc chọn ngày trong quá khứ.
             let currentBookingStep = 1;

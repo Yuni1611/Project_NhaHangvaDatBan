@@ -240,7 +240,7 @@
                     </li>
                     <li>
                         <a href="@Url.Action("DangXuat", "Account")">
-                            <span>↪ Thoát</span><span>&rsaquo;</span>
+                            <span>↪ Đăng xuất</span><span>&rsaquo;</span>
                         </a>
                     </li>
                 </ul>
@@ -302,6 +302,47 @@
                         </div>
                         <div id="historyNoResults" class="empty-history-box" style="display:none;">
                             Không tìm thấy lượt đặt bàn phù hợp.
+                        </div>
+                    }
+                </section>
+
+                <section class="account-panel p-4"
+                         data-account-panel="favorites"
+                         style="display:@(initialSection == "favorites" ? "block" : "none")">
+                    <h3 class="mb-3">Danh sách yêu thích</h3>
+
+                    @{
+                        var favList = Session["FavoriteRestaurants"] as System.Collections.Generic.List<Project_NhaHangvaDatBan.Models.FavoriteRestaurantItem>;
+                    }
+
+                    @if (favList == null || !favList.Any())
+                    {
+                        <div class="text-muted">
+                            Bạn chưa có nhà hàng yêu thích nào.
+                        </div>
+                        <a class="btn btn-food mt-3" href="@Url.Action("Index", "Home")#nha-hang">
+                            Khám phá nhà hàng
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="row g-3" id="favoriteItemsContainer">
+                            @foreach (var fav in favList)
+                            {
+                                <div class="col-md-6" id="fav-card-@fav.Id">
+                                    <div class="border rounded-3 p-3 d-flex gap-3 align-items-center bg-white">
+                                        <img src="@fav.Image" alt="@fav.Name" style="width:80px;height:80px;object-fit:cover;border-radius:8px;" />
+                                        <div class="flex-grow-1">
+                                            <div class="fw-bold" style="color:#30231d;">@fav.Name</div>
+                                            <div class="small text-muted mb-2">@fav.Meta</div>
+                                            <div class="d-flex gap-2">
+                                                <a class="btn btn-sm btn-food" href="@Url.Action("Index", "Home")#dat-ban">Đặt bàn</a>
+                                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFavoriteItem('@fav.Id')">Bỏ lưu</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
                         </div>
                     }
                 </section>
@@ -375,18 +416,6 @@
                 </section>
 
                 <section class="account-panel p-4"
-                         data-account-panel="favorites"
-                         style="display:@(initialSection == "favorites" ? "block" : "none")">
-                    <h3 class="mb-3">Danh sách yêu thích</h3>
-                    <div class="text-muted">
-                        Danh sách nhà hàng yêu thích sẽ hiện ở đây sau khi nối dữ liệu bảng YeuThich.
-                    </div>
-                    <a class="btn btn-food mt-3" href="@Url.Action("Index", "Home")#nha-hang">
-                        Khám phá nhà hàng
-                    </a>
-                </section>
-
-                <section class="account-panel p-4"
                          data-account-panel="linked"
                          style="display:@(initialSection == "linked" ? "block" : "none")">
                     <h3 class="mb-3">Liên kết tài khoản</h3>
@@ -409,113 +438,153 @@
 </div>
 
 <script>
-    document.querySelectorAll("[data-account-target]").forEach(function (link) {
-        link.addEventListener("click", function (event) {
-            event.preventDefault();
+//@@ts-nocheck
+        document.querySelectorAll("[data-account-target]").forEach(function (link) {
+            link.addEventListener("click", function (event) {
+                event.preventDefault();
 
-            var target = this.getAttribute("data-account-target");
+                var currentLink = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+                if (!currentLink) return;
 
-            document.querySelectorAll("[data-account-panel]").forEach(function (panel) {
-                panel.style.display =
-                    panel.getAttribute("data-account-panel") === target ? "block" : "none";
+                var target = currentLink.getAttribute("data-account-target");
+
+                document.querySelectorAll("[data-account-panel]").forEach(function (panel) {
+                    if (panel instanceof HTMLElement) {
+                        panel.style.display =
+                            panel.getAttribute("data-account-panel") === target ? "block" : "none";
+                    }
+                });
+
+                document.querySelectorAll("[data-account-target]").forEach(function (menuItem) {
+                    menuItem.classList.remove("active-menu");
+                });
+
+                currentLink.classList.add("active-menu");
+
+                if (target === "history") {
+                    filterHistoryItems();
+                }
             });
-
-            document.querySelectorAll("[data-account-target]").forEach(function (menuItem) {
-                menuItem.classList.remove("active-menu");
-            });
-
-            this.classList.add("active-menu");
-        });
-    });
-
-    function normalizeHistoryText(value) {
-        return (value || "")
-            .toLowerCase()
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .replace(/đ/g, "d");
-    }
-
-    function getHistoryStatus(status) {
-        var text = normalizeHistoryText(status);
-
-        if (text.includes("huy") || text.includes("bo lo") ||
-            text.includes("tu choi") || text.includes("cancel") ||
-            text.includes("reject")) {
-            return "huy-bo-lo";
-        }
-
-        if (text.includes("da den") || text.includes("hoan thanh") ||
-            text.includes("completed") || text.includes("arrived")) {
-            return "da-den";
-        }
-
-        if (text.includes("da tiep nhan") || text.includes("da xac nhan") ||
-            text.includes("accepted")) {
-            return "da-tiep-nhan";
-        }
-
-        if (text.includes("cho xac nhan") || text.includes("pending")) {
-            return "cho-xac-nhan";
-        }
-
-        return "khac";
-    }
-
-    function filterHistoryItems() {
-        var cards = document.querySelectorAll(".booking-history-item");
-        var activeTab = document.querySelector(".history-tab-btn.active");
-        var selectedTab = activeTab ? activeTab.getAttribute("data-tab") : "tat-ca";
-        var searchInput = document.getElementById("txtSearchBooking");
-        var searchText = searchInput
-            ? normalizeHistoryText(searchInput.value.trim())
-            : "";
-        var visibleCount = 0;
-
-        cards.forEach(function (card) {
-            var status = getHistoryStatus(card.getAttribute("data-status"));
-            var text = normalizeHistoryText(card.innerText);
-            var matchesTab = selectedTab === "tat-ca" || status === selectedTab;
-            var matchesSearch = searchText === "" || text.includes(searchText);
-            var show = matchesTab && matchesSearch;
-
-            card.style.display = show ? "" : "none";
-            if (show) visibleCount++;
         });
 
-        var emptyBox = document.getElementById("bookingEmptyState");
-        if (emptyBox) {
-            emptyBox.style.display = cards.length === 0 ? "block" : "none";
+        function normalizeHistoryText(value) {
+            return (value || "")
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/đ/g, "d");
         }
 
-        var noResults = document.getElementById("historyNoResults");
-        if (noResults) {
-            noResults.style.display =
-                cards.length > 0 && visibleCount === 0 ? "block" : "none";
-        }
-    }
+        function getHistoryStatus(status) {
+            var text = normalizeHistoryText(status);
 
-    document.querySelectorAll(".history-tab-btn").forEach(function (button) {
-        button.addEventListener("click", function () {
-            document.querySelectorAll(".history-tab-btn").forEach(function (tab) {
-                tab.classList.remove("active");
+            if (text.includes("huy") || text.includes("bo lo") ||
+                text.includes("tu choi") || text.includes("cancel") ||
+                text.includes("reject")) {
+                return "huy-bo-lo";
+            }
+
+            if (text.includes("da den") || text.includes("hoan thanh") ||
+                text.includes("completed") || text.includes("arrived")) {
+                return "da-den";
+            }
+
+            if (text.includes("da tiep nhan") || text.includes("da xac nhan") ||
+                text.includes("accepted")) {
+                return "da-tiep-nhan";
+            }
+
+            if (text.includes("cho xac nhan") || text.includes("pending")) {
+                return "cho-xac-nhan";
+            }
+
+            return "khac";
+        }
+
+        function filterHistoryItems() {
+            var searchInput = document.getElementById("txtSearchBooking");
+            var rawSearch = searchInput instanceof HTMLInputElement ? searchInput.value.trim() : "";
+            var searchText = normalizeHistoryText(rawSearch);
+
+            if (searchText !== "") {
+                var allTabBtn = document.querySelector('.history-tab-btn[data-tab="tat-ca"]');
+                if (allTabBtn && !allTabBtn.classList.contains("active")) {
+                    document.querySelectorAll(".history-tab-btn").forEach(function (tab) {
+                        tab.classList.remove("active");
+                    });
+                    allTabBtn.classList.add("active");
+                }
+            }
+
+            var cards = document.querySelectorAll(".booking-history-item");
+            var activeTab = document.querySelector(".history-tab-btn.active");
+            var selectedTab = activeTab ? activeTab.getAttribute("data-tab") : "tat-ca";
+            var visibleCount = 0;
+
+            cards.forEach(function (card) {
+                if (!(card instanceof HTMLElement)) return;
+
+                var status = getHistoryStatus(card.getAttribute("data-status") || "");
+                var text = normalizeHistoryText(card.innerText || "");
+                var matchesTab = selectedTab === "tat-ca" || status === selectedTab;
+                var matchesSearch = searchText === "" || text.includes(searchText);
+                var show = matchesTab && matchesSearch;
+
+                card.style.display = show ? "" : "none";
+                if (show) visibleCount++;
             });
 
-            this.classList.add("active");
+            var emptyBox = document.getElementById("bookingEmptyState");
+            if (emptyBox instanceof HTMLElement) {
+                emptyBox.style.display = cards.length === 0 ? "block" : "none";
+            }
+
+            var noResults = document.getElementById("historyNoResults");
+            if (noResults instanceof HTMLElement) {
+                noResults.style.display =
+                    cards.length > 0 && visibleCount === 0 ? "block" : "none";
+            }
+        }
+
+        document.querySelectorAll(".history-tab-btn").forEach(function (button) {
+            button.addEventListener("click", function (event) {
+                var currentBtn = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+                if (!currentBtn) return;
+
+                document.querySelectorAll(".history-tab-btn").forEach(function (tab) {
+                    tab.classList.remove("active");
+                });
+
+                currentBtn.classList.add("active");
+                filterHistoryItems();
+            });
+        });
+
+        function handleSearchHistory(event) {
+            if (event) event.preventDefault();
             filterHistoryItems();
-        });
-    });
+            return false;
+        }
 
-    function handleSearchHistory(event) {
-        if (event) event.preventDefault();
+        var searchInputEl = document.getElementById("txtSearchBooking");
+        if (searchInputEl) {
+            searchInputEl.addEventListener("input", filterHistoryItems);
+        }
+
         filterHistoryItems();
-        return false;
-    }
 
-    var searchInput = document.getElementById("txtSearchBooking");
-    if (searchInput) {
-        searchInput.addEventListener("input", filterHistoryItems);
-    }
-
-    filterHistoryItems();
+        function removeFavoriteItem(id) {
+            var body = new URLSearchParams();
+            body.append("id", id);
+            fetch('@Url.Action("ToggleFavorite", "Account")', {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
+                },
+                body: body.toString()
+            }).then(function () {
+                var el = document.getElementById("fav-card-" + id);
+                if (el) el.remove();
+            });
+        }
 </script>

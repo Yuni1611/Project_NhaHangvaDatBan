@@ -11,6 +11,11 @@ namespace Project_NhaHangvaDatBan.Controllers
 {
     public class HomeController : Controller
     {
+        public ActionResult DanhSachNhaHang()
+        {
+            return View();
+        }
+
         public ActionResult Index()
         {
             return View();
