@@ -1457,6 +1457,12 @@
             });
             priceFilter.addEventListener("change", filterRestaurants);
             purposeFilter.addEventListener("change", filterRestaurants);
+            document.getElementById("applyFiltersButton").addEventListener("click", function () {
+                areaFilter.value = "";
+                priceFilter.value = "";
+                purposeFilter.value = "";
+                filterRestaurants();
+            });
 
             cuisineButtons.forEach(function (button) {
                 button.addEventListener("click", function () {

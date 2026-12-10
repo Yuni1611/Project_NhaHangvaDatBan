@@ -8,7 +8,7 @@
 
     @Styles.Render("~/Content/css")
 
-    <style>
+<style>
         body {
             background-color: #f7f2ec;
             color: #30231d;
@@ -16,23 +16,34 @@
         }
 
         /* Thanh tiến trình màu cam chạy ngang ở mép trên khi lướt trang */
-        .scroll-progress-bar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 0%;
-            height: 4px;
-            background: linear-gradient(90deg, #ff7a3d, #e05224);
-            z-index: 1060;
-            transition: width 0.08s ease-out;
-            pointer-events: none;
+    .scroll-progress-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 0%;
+        height: 4px;
+        background: linear-gradient( 90deg, #e1b182, #B6814c, #964B00, #5A2D00, #1E0F00, #1E0F00);
+        background-size: 250% 100%;
+        animation: hologramProgress 5s linear infinite;
+        z-index: 1060;
+        transition: width 0.08s ease-out;
+        pointer-events: none;
+
+        @@keyframes hologramProgress {
+            from {
+                background-position: 0% 50%;
+            }
+
+            to {
+                background-position: 100% 50%;
+            }
         }
+    }
 
         .food-navbar {
             background-color: #642b1c;
             box-shadow: 0 3px 14px rgba(50, 20, 10, .2);
         }
-
             .food-navbar .navbar-brand {
                 color: #fff;
                 font-size: 1.4rem;
@@ -534,7 +545,7 @@
                 bottom: 68px;
             }
         }
-    </style>
+</style>
 </head>
 <body id="top">
     <div id="scrollProgressBar" class="scroll-progress-bar"></div>
@@ -698,10 +709,7 @@
                 <div class="col-lg-4">
                     <div class="footer-actions">
                         <a class="footer-action-link" href="@Url.Action("Index", "Home")#nha-hang">
-                            Khám phá nhà hàng <span aria-hidden="true">→</span>
-                        </a>
-                        <a class="footer-top-link" href="#top" aria-label="Quay lại đầu trang">
-                            ↑ Lên đầu trang
+                            Khám phá nhà hàng
                         </a>
                     </div>
                 </div>
