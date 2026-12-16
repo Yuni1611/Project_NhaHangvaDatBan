@@ -4,27 +4,64 @@ using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Web.Mvc;
-using System.Linq;
 
 namespace Project_NhaHangvaDatBan.Controllers
 {
-    
+    // Controller quản lý tài khoản, đăng nhập/đăng ký, lịch sử đặt chỗ và danh sách nhà hàng yêu thích
     public class AccountController : Controller
     {
-        private List<FavoriteRestaurantItem> GetSessionFavorites()
+        // Lấy chuỗi kết nối SQL Server của hệ thống FoodTable từ Web.config
+        private string GetFoodTableConnectionString()
         {
-            var list = Session["FavoriteRestaurants"] as List<FavoriteRestaurantItem>;
-            if (list == null)
-            {
-                list = new List<FavoriteRestaurantItem>();
-                Session["FavoriteRestaurants"] = list;
-            }
-            return list;
+            ConnectionStringSettings settings = ConfigurationManager.ConnectionStrings["FoodTableDB"];
+            return settings != null ? settings.ConnectionString : null;
         }
 
+        // Đối chiếu mã hoặc tên nhà hàng để lấy MaNhaHang hợp lệ đang hoạt động trong database
+        private int? ResolveMaNhaHang(SqlConnection connection, string id, string name)
+        {
+            id = (id ?? "").Trim();
+            name = (name ?? "").Trim();
+
+            int maNhaHang;
+            if (int.TryParse(id, out maNhaHang) && maNhaHang > 0)
+            {
+                using (var cmdById = new SqlCommand(
+                    "SELECT TOP 1 MaNhaHang FROM dbo.NhaHang WHERE MaNhaHang = @MaNhaHang AND TrangThai = 1;",
+                    connection))
+                {
+                    cmdById.Parameters.Add("@MaNhaHang", SqlDbType.Int).Value = maNhaHang;
+                    object result = cmdById.ExecuteScalar();
+                    if (result != null && result != DBNull.Value)
+                    {
+                        return Convert.ToInt32(result);
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(name))
+            {
+                using (var cmdByName = new SqlCommand(
+                    "SELECT TOP 1 MaNhaHang FROM dbo.NhaHang WHERE TenNhaHang = @TenNhaHang AND TrangThai = 1;",
+                    connection))
+                {
+                    cmdByName.Parameters.Add("@TenNhaHang", SqlDbType.NVarChar, 160).Value = name;
+                    object result = cmdByName.ExecuteScalar();
+                    if (result != null && result != DBNull.Value)
+                    {
+                        return Convert.ToInt32(result);
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        // Lấy danh sách nhà hàng yêu thích của người dùng hiện tại từ database
         [HttpGet]
         public JsonResult GetFavorites()
         {
@@ -34,9 +71,83 @@ namespace Project_NhaHangvaDatBan.Controllers
                 return Json(new { success = false, items = new object[0] }, JsonRequestBehavior.AllowGet);
             }
 
-            return Json(new { success = true, items = GetSessionFavorites() }, JsonRequestBehavior.AllowGet);
+            string connectionString = GetFoodTableConnectionString();
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return Json(new { success = false, items = new object[0], message = "Chưa cấu hình chuỗi kết nối FoodTableDB." }, JsonRequestBehavior.AllowGet);
+            }
+
+            var items = new List<FavoriteRestaurantItem>();
+
+            const string sql = @"
+SELECT
+    yt.MaNhaHang,
+    nh.TenNhaHang,
+    nh.DiaChi,
+    kv.TenKhuVuc,
+    ha.DuongDanAnh
+FROM dbo.YeuThich AS yt
+INNER JOIN dbo.NhaHang AS nh
+    ON nh.MaNhaHang = yt.MaNhaHang
+LEFT JOIN dbo.KhuVuc AS kv
+    ON kv.MaKhuVuc = nh.MaKhuVuc
+OUTER APPLY (
+    SELECT TOP 1 h.DuongDanAnh
+    FROM dbo.HinhAnhNhaHang AS h
+    WHERE h.MaNhaHang = nh.MaNhaHang
+    ORDER BY h.LaAnhDaiDien DESC, h.ThuTuHienThi ASC, h.MaHinhAnh ASC
+) AS ha
+WHERE yt.MaNguoiDung = @MaNguoiDung
+  AND nh.TrangThai = 1
+ORDER BY yt.NgayLuu DESC;";
+
+            try
+            {
+                using (var connection = new SqlConnection(connectionString))
+                using (var command = new SqlCommand(sql, connection))
+                {
+                    command.Parameters.Add("@MaNguoiDung", SqlDbType.Int).Value = userId;
+                    connection.Open();
+
+                    using (var reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            int maNhaHang = reader.GetInt32(0);
+                            string tenNhaHang = reader.IsDBNull(1) ? "" : reader.GetString(1);
+                            string diaChi = reader.IsDBNull(2) ? "" : reader.GetString(2);
+                            string tenKhuVuc = reader.IsDBNull(3) ? "" : reader.GetString(3);
+                            string rawImg = reader.IsDBNull(4) ? "" : reader.GetString(4);
+
+                            string meta = string.IsNullOrWhiteSpace(tenKhuVuc)
+                                ? diaChi
+                                : (string.IsNullOrWhiteSpace(diaChi) ? tenKhuVuc : tenKhuVuc + " · " + diaChi);
+
+                            string imageUrl = string.IsNullOrWhiteSpace(rawImg)
+                                ? Url.Content("~/Content/Images/Restaurants/garden-bistro.jpg")
+                                : (rawImg.StartsWith("~/") ? Url.Content(rawImg) : rawImg);
+
+                            items.Add(new FavoriteRestaurantItem
+                            {
+                                Id = maNhaHang.ToString(),
+                                Name = tenNhaHang,
+                                Meta = meta,
+                                Image = imageUrl
+                            });
+                        }
+                    }
+                }
+            }
+            catch (SqlException)
+            {
+                return Json(new { success = false, items = new object[0], message = "Không đọc được danh sách yêu thích từ database." }, JsonRequestBehavior.AllowGet);
+            }
+
+            Session["FavoriteRestaurants"] = items;
+            return Json(new { success = true, items = items }, JsonRequestBehavior.AllowGet);
         }
 
+        // Thêm hoặc xóa nhà hàng khỏi danh sách yêu thích của người dùng
         [HttpPost]
         public JsonResult ToggleFavorite(string id, string name, string meta, string image)
         {
@@ -47,35 +158,79 @@ namespace Project_NhaHangvaDatBan.Controllers
             }
 
             id = (id ?? "").Trim();
-            if (string.IsNullOrEmpty(id))
+            name = (name ?? "").Trim();
+            if (string.IsNullOrEmpty(id) && string.IsNullOrEmpty(name))
             {
-                return Json(new { success = false, message = "Thiếu mã nhà hàng." });
+                return Json(new { success = false, message = "Thiếu mã hoặc tên nhà hàng." });
             }
 
-            var list = GetSessionFavorites();
-            var existing = list.FirstOrDefault(x => x.Id == id);
+            string connectionString = GetFoodTableConnectionString();
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return Json(new { success = false, message = "Chưa cấu hình chuỗi kết nối FoodTableDB." });
+            }
+
             bool isSaved;
+            int resolvedMaNhaHang;
 
-            if (existing != null)
+            try
             {
-                list.Remove(existing);
-                isSaved = false;
-            }
-            else
-            {
-                list.Add(new FavoriteRestaurantItem
+                using (var connection = new SqlConnection(connectionString))
                 {
-                    Id = id,
-                    Name = (name ?? "").Trim(),
-                    Meta = (meta ?? "").Trim(),
-                    Image = (image ?? "").Trim()
-                });
-                isSaved = true;
+                    connection.Open();
+
+                    int? maybeMaNhaHang = ResolveMaNhaHang(connection, id, name);
+                    if (!maybeMaNhaHang.HasValue)
+                    {
+                        return Json(new { success = false, message = "Không tìm thấy nhà hàng hợp lệ trong cơ sở dữ liệu." });
+                    }
+                    resolvedMaNhaHang = maybeMaNhaHang.Value;
+
+                    int exists;
+                    using (var cmdCheck = new SqlCommand(
+                        "SELECT COUNT(1) FROM dbo.YeuThich WHERE MaNguoiDung = @MaNguoiDung AND MaNhaHang = @MaNhaHang;",
+                        connection))
+                    {
+                        cmdCheck.Parameters.Add("@MaNguoiDung", SqlDbType.Int).Value = userId;
+                        cmdCheck.Parameters.Add("@MaNhaHang", SqlDbType.Int).Value = resolvedMaNhaHang;
+                        exists = Convert.ToInt32(cmdCheck.ExecuteScalar());
+                    }
+
+                    if (exists > 0)
+                    {
+                        using (var cmdDelete = new SqlCommand(
+                            "DELETE FROM dbo.YeuThich WHERE MaNguoiDung = @MaNguoiDung AND MaNhaHang = @MaNhaHang;",
+                            connection))
+                        {
+                            cmdDelete.Parameters.Add("@MaNguoiDung", SqlDbType.Int).Value = userId;
+                            cmdDelete.Parameters.Add("@MaNhaHang", SqlDbType.Int).Value = resolvedMaNhaHang;
+                            cmdDelete.ExecuteNonQuery();
+                        }
+                        isSaved = false;
+                    }
+                    else
+                    {
+                        using (var cmdInsert = new SqlCommand(
+                            "INSERT INTO dbo.YeuThich (MaNguoiDung, MaNhaHang) VALUES (@MaNguoiDung, @MaNhaHang);",
+                            connection))
+                        {
+                            cmdInsert.Parameters.Add("@MaNguoiDung", SqlDbType.Int).Value = userId;
+                            cmdInsert.Parameters.Add("@MaNhaHang", SqlDbType.Int).Value = resolvedMaNhaHang;
+                            cmdInsert.ExecuteNonQuery();
+                        }
+                        isSaved = true;
+                    }
+                }
+            }
+            catch (SqlException)
+            {
+                return Json(new { success = false, message = "Không cập nhật được trạng thái yêu thích vào database." });
             }
 
-            Session["FavoriteRestaurants"] = list;
-            return Json(new { success = true, isSaved = isSaved });
+            return Json(new { success = true, isSaved = isSaved, id = resolvedMaNhaHang.ToString() });
         }
+
+        // Xác thực đăng nhập bằng email hoặc số điện thoại, lưu quyền và điều hướng theo vai trò
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult DangNhap(string EmailOrPhone, string MatKhau, string returnUrl)
@@ -91,10 +246,8 @@ namespace Project_NhaHangvaDatBan.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
-            ConnectionStringSettings settings =
-                ConfigurationManager.ConnectionStrings["FoodTableDB"];
-
-            if (settings == null || string.IsNullOrWhiteSpace(settings.ConnectionString))
+            string connectionString = GetFoodTableConnectionString();
+            if (string.IsNullOrWhiteSpace(connectionString))
             {
                 TempData["LoginError"] = "Website chưa có cấu hình kết nối database.";
                 TempData["OpenTab"] = "dangnhap";
@@ -105,20 +258,20 @@ namespace Project_NhaHangvaDatBan.Controllers
             string hoTen = "";
             string soDienThoai = "";
             string passwordHash = null;
+            string vaiTro = "User";
 
             try
             {
-                using (SqlConnection connection = new SqlConnection(settings.ConnectionString))
+                using (SqlConnection connection = new SqlConnection(connectionString))
                 using (SqlCommand command = connection.CreateCommand())
                 {
                     command.CommandText = @"
-SELECT MaNguoiDung, HoTen, SoDienThoai, MatKhauHash
+SELECT MaNguoiDung, HoTen, SoDienThoai, MatKhauHash, VaiTro
 FROM dbo.NguoiDung
 WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
   AND TrangThai = 1;";
 
-                    command.Parameters.Add("@TaiKhoan", SqlDbType.NVarChar, 254)
-                        .Value = EmailOrPhone;
+                    command.Parameters.Add("@TaiKhoan", SqlDbType.NVarChar, 254).Value = EmailOrPhone;
 
                     connection.Open();
 
@@ -130,6 +283,7 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
                             hoTen = reader.GetString(1);
                             soDienThoai = reader.IsDBNull(2) ? "" : reader.GetString(2);
                             passwordHash = reader.IsDBNull(3) ? null : reader.GetString(3);
+                            vaiTro = reader.IsDBNull(4) ? "User" : reader.GetString(4).Trim();
                         }
                     }
                 }
@@ -149,11 +303,18 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
                 return RedirectToAction("Index", "Home");
             }
 
-            // Lưu mã người dùng thật trong database vào session.
+            // Lưu thông tin người dùng thật và vai trò vào session
             Session["UserID"] = userId;
             Session["UserCode"] = "FT" + userId.ToString("D6");
             Session["UserName"] = hoTen;
             Session["UserPhone"] = soDienThoai;
+            Session["UserRole"] = string.IsNullOrWhiteSpace(vaiTro) ? "User" : vaiTro;
+
+            // Nếu tài khoản có vai trò Admin thì chuyển thẳng vào trang quản trị
+            if (string.Equals(Convert.ToString(Session["UserRole"]), "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return RedirectToAction("Index", "Admin");
+            }
 
             if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
@@ -163,7 +324,7 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
             return RedirectToAction("LichSuDatCho", "Account");
         }
 
-
+        // Hiển thị danh sách lịch sử đặt bàn của người dùng đang đăng nhập
         public ActionResult LichSuDatCho()
         {
             int userId;
@@ -179,23 +340,28 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
             ViewBag.UserPhone = Session["UserPhone"] ?? "";
 
             var danhSachDatBan = new List<BookingHistoryItem>();
-            string connectionString =
-                ConfigurationManager.ConnectionStrings["FoodTableDB"].ConnectionString;
+            string connectionString = GetFoodTableConnectionString();
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return View(danhSachDatBan);
+            }
 
             const string sql = @"
-        SELECT
-            db.MaDatBan,
-            COALESCE(n.TenNhaHang, N'Nhà hàng') AS TenNhaHang,
-            db.NgayGioDatBan,
-            db.SoLuongKhach,
-            db.SoDienThoaiLienHe,
-            db.YeuCauDacBiet,
-            db.TrangThai
-        FROM dbo.DatBan AS db
-        LEFT JOIN dbo.NhaHang AS n
-            ON n.MaNhaHang = db.MaNhaHang
-        WHERE db.MaNguoiDung = @MaNguoiDung
-        ORDER BY db.ThoiDiemTao DESC;";
+SELECT
+    db.MaDatBan,
+    COALESCE(n.TenNhaHang, N'Nhà hàng') AS TenNhaHang,
+    db.NgayGioDatBan,
+    db.SoLuongKhach,
+    db.SoDienThoaiLienHe,
+    db.YeuCauDacBiet,
+    db.TrangThai,
+    db.TinNhanAdmin,
+    db.ThoiGianTinNhan
+FROM dbo.DatBan AS db
+LEFT JOIN dbo.NhaHang AS n
+    ON n.MaNhaHang = db.MaNhaHang
+WHERE db.MaNguoiDung = @MaNguoiDung
+ORDER BY db.ThoiDiemTao DESC;";
 
             using (var connection = new SqlConnection(connectionString))
             using (var command = new SqlCommand(sql, connection))
@@ -219,7 +385,13 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
                             YeuCauDacBiet = reader["YeuCauDacBiet"] == DBNull.Value
                                 ? ""
                                 : Convert.ToString(reader["YeuCauDacBiet"]),
-                            TrangThai = Convert.ToString(reader["TrangThai"])
+                            TrangThai = Convert.ToString(reader["TrangThai"]),
+                            TinNhanAdmin = reader["TinNhanAdmin"] == DBNull.Value
+                                ? ""
+                                : Convert.ToString(reader["TinNhanAdmin"]),
+                            ThoiGianTinNhan = reader["ThoiGianTinNhan"] == DBNull.Value
+                                ? (DateTime?)null
+                                : Convert.ToDateTime(reader["ThoiGianTinNhan"])
                         });
                     }
                 }
@@ -228,6 +400,7 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
             return View(danhSachDatBan);
         }
 
+        // Tải thông tin cá nhân của người dùng để hiển thị lên trang chỉnh sửa tài khoản
         [HttpGet]
         public ActionResult ThongTinTaiKhoan()
         {
@@ -240,8 +413,11 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
             }
 
             var model = new AccountProfileViewModel();
-            string connectionString =
-                ConfigurationManager.ConnectionStrings["FoodTableDB"].ConnectionString;
+            string connectionString = GetFoodTableConnectionString();
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return View(model);
+            }
 
             const string sql = @"
         SELECT HoTen, Email, SoDienThoai
@@ -273,6 +449,7 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
             return View(model);
         }
 
+        // Lưu thay đổi thông tin cá nhân của người dùng vào database và cập nhật Session
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult ThongTinTaiKhoan(AccountProfileViewModel model)
@@ -292,8 +469,12 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
                 return View(model);
             }
 
-            string connectionString =
-                ConfigurationManager.ConnectionStrings["FoodTableDB"].ConnectionString;
+            string connectionString = GetFoodTableConnectionString();
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                TempData["ProfileSuccess"] = "Chưa cấu hình chuỗi kết nối FoodTableDB.";
+                return View(model);
+            }
 
             const string sql = @"
         UPDATE dbo.NguoiDung
@@ -339,20 +520,22 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
             return RedirectToAction("ThongTinTaiKhoan");
         }
 
+        // Xóa phiên đăng nhập hiện tại và quay về trang chủ
         public ActionResult DangXuat()
         {
             Session.Clear();
             return RedirectToAction("Index", "Home");
         }
 
+        // Đăng ký tài khoản mới, lưu hash mật khẩu vào database và tự động đăng nhập
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult DangKy(
-    string HoTen,
-    string SoDienThoai,
-    string Email,
-    string MatKhau,
-    string XacNhanMatKhau)
+            string HoTen,
+            string SoDienThoai,
+            string Email,
+            string MatKhau,
+            string XacNhanMatKhau)
         {
             HoTen = (HoTen ?? "").Trim();
             SoDienThoai = (SoDienThoai ?? "").Trim();
@@ -393,25 +576,26 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
                 return RedirectToAction("Index", "Home");
             }
 
-            ConnectionStringSettings settings =
-                ConfigurationManager.ConnectionStrings["FoodTableDB"];
-
-            if (settings == null || string.IsNullOrWhiteSpace(settings.ConnectionString))
+            string connectionString = GetFoodTableConnectionString();
+            if (string.IsNullOrWhiteSpace(connectionString))
             {
                 TempData["RegisterError"] = "Website chưa có cấu hình kết nối database.";
                 TempData["OpenTab"] = "dangky";
                 return RedirectToAction("Index", "Home");
             }
 
-        string passwordHash = TaoMatKhauHash(MatKhau);
+            string passwordHash = TaoMatKhauHash(MatKhau);
             int userId;
 
             try
             {
-                using (SqlConnection connection = new SqlConnection(settings.ConnectionString))
+                using (SqlConnection connection = new SqlConnection(connectionString))
                 using (SqlCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = @" INSERT INTO dbo.NguoiDung (HoTen, Email, SoDienThoai, MatKhauHash, VaiTro, TrangThai) OUTPUT INSERTED.MaNguoiDung VALUES (@HoTen, @Email, @SoDienThoai, @MatKhauHash, N'User', 1);";
+                    command.CommandText = @"
+INSERT INTO dbo.NguoiDung (HoTen, Email, SoDienThoai, MatKhauHash, VaiTro, TrangThai)
+OUTPUT INSERTED.MaNguoiDung
+VALUES (@HoTen, @Email, @SoDienThoai, @MatKhauHash, N'User', 1);";
 
                     command.Parameters.Add("@HoTen", SqlDbType.NVarChar, 120).Value = HoTen;
                     command.Parameters.Add("@Email", SqlDbType.NVarChar, 254).Value = Email;
@@ -432,15 +616,17 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
                 return RedirectToAction("Index", "Home");
             }
 
-            // Lưu mã người dùng thật từ SQL vào phiên đăng nhập.
+            // Lưu mã người dùng thật và vai trò mặc định từ SQL vào phiên đăng nhập
             Session["UserID"] = userId;
             Session["UserCode"] = "FT" + userId.ToString("D6");
             Session["UserName"] = HoTen;
             Session["UserPhone"] = SoDienThoai;
+            Session["UserRole"] = "User";
 
             return RedirectToAction("LichSuDatCho", "Account");
         }
 
+        // Xử lý yêu cầu quên mật khẩu và chuyển về tab đăng nhập
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult QuenMatKhau(string Email, string MatKhauMoi)
@@ -450,6 +636,7 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
             return RedirectToAction("Index", "Home");
         }
 
+        // Đối chiếu mật khẩu người dùng nhập với chuỗi băm PBKDF2-SHA256 đã lưu
         private static bool KiemTraMatKhau(string password, string storedHash)
         {
             if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(storedHash))
@@ -510,6 +697,7 @@ WHERE (Email = @TaiKhoan OR SoDienThoai = @TaiKhoan)
             }
         }
 
+        // Tạo chuỗi băm mật khẩu ngẫu nhiên theo chuẩn PBKDF2-SHA256 với salt 16 byte
         private static string TaoMatKhauHash(string password)
         {
             const int iterations = 100000;

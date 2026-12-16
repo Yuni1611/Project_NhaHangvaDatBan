@@ -2,6 +2,7 @@
 @using System.Linq
 
 @{
+    // Thiết lập tiêu đề trang, layout chung và các giá trị mặc định cho khu vực tài khoản
     ViewBag.Title = "Tài khoản FoodTable";
     Layout = "~/Views/Shared/_Layout.cshtml";
 
@@ -10,6 +11,7 @@
     var profileName = Convert.ToString(ViewBag.ProfileName ?? Session["UserName"] ?? "");
     var profileEmail = Convert.ToString(ViewBag.ProfileEmail ?? Session["UserEmail"] ?? "");
 
+    // Xác định mục (section) được mở ban đầu qua query string, mặc định là lịch sử đặt chỗ
     var initialSection = Convert.ToString(Request.QueryString["section"]);
     if (initialSection != "profile" &&
         initialSection != "password" &&
@@ -22,11 +24,13 @@
 }
 
 <style>
+    /* Khoảng cách trên/dưới cho toàn bộ trang quản lý tài khoản */
     .booking-history-page {
         padding-top: 12px;
         padding-bottom: 32px;
     }
 
+    /* Thanh điều hướng breadcrumb đầu trang */
     .breadcrumb-custom {
         font-size: .92rem;
         color: #6c625c;
@@ -43,6 +47,7 @@
             font-weight: 600;
         }
 
+    /* Khung thẻ sidebar bên trái và thẻ nội dung chính bên phải */
     .profile-sidebar-card,
     .history-main-card {
         background: #fff;
@@ -51,6 +56,7 @@
         box-shadow: 0 2px 10px rgba(0,0,0,.03);
     }
 
+    /* Phần đầu sidebar hiển thị avatar, mã ID và số điện thoại */
     .profile-header-box {
         display: flex;
         align-items: center;
@@ -59,6 +65,7 @@
         border-bottom: 1px solid #f0ebe5;
     }
 
+    /* Khung tròn chứa biểu tượng người dùng */
     .profile-avatar-circle {
         width: 58px;
         height: 58px;
@@ -71,6 +78,7 @@
         color: #30231d;
     }
 
+    /* Danh sách menu chức năng trong sidebar */
     .profile-menu-list {
         list-style: none;
         margin: 0;
@@ -93,6 +101,7 @@
             border-bottom: none;
         }
 
+        /* Hiệu ứng hover và trạng thái mục menu đang chọn */
         .profile-menu-list li a:hover,
         .profile-menu-list li a.active-menu {
             background-color: #fdf8f5;
@@ -103,6 +112,7 @@
             font-weight: 600;
         }
 
+    /* Thanh tab lọc trạng thái lịch sử đặt bàn */
     .history-tabs {
         display: flex;
         flex-wrap: wrap;
@@ -118,8 +128,12 @@
         color: #6c625c;
         position: relative;
         cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
     }
 
+        /* Đường gạch chân đỏ đánh dấu tab lịch sử đang hoạt động */
         .history-tab-btn.active {
             color: #d93829;
             font-weight: 600;
@@ -135,6 +149,17 @@
                 background-color: #d93829;
             }
 
+    /* Dấu chấm đỏ báo tin nhắn mới từ nhà hàng */
+    .msg-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #d93829;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+
+    /* Hàng ô nhập từ khóa và nút tìm kiếm lịch sử đặt bàn */
     .history-search-row {
         display: flex;
         gap: 10px;
@@ -161,22 +186,26 @@
         cursor: pointer;
     }
 
+    /* Khung hiển thị khi chưa có dữ liệu hoặc không tìm thấy kết quả */
     .empty-history-box {
         text-align: center;
         padding: 56px 20px 72px;
         color: #7c736d;
     }
 
+    /* Ẩn panel tài khoản khi có thuộc tính hidden */
     .account-panel[hidden] {
         display: none !important;
     }
 
+    /* Giới hạn độ rộng form cập nhật thông tin và đổi mật khẩu */
     .account-form {
         max-width: 560px;
     }
 </style>
 
 <div class="booking-history-page">
+    @* Breadcrumb quay lại trang chủ *@
     <div class="breadcrumb-custom">
         <a href="@Url.Action("Index", "Home")">Trang chủ</a>
         <span class="mx-1">&gt;</span>
@@ -184,6 +213,7 @@
     </div>
 
     <div class="row g-4 align-items-start">
+        @* Cột trái: Thông tin tóm tắt tài khoản và menu điều hướng các mục *@
         <div class="col-12 col-lg-4">
             <div class="profile-sidebar-card">
                 <div class="profile-header-box">
@@ -247,17 +277,28 @@
             </div>
         </div>
 
+        @* Cột phải: Các panel nội dung tương ứng với từng mục tài khoản *@
         <div class="col-12 col-lg-8">
             <div class="history-main-card">
 
+                @* Panel 1: Lịch sử đặt chỗ, lọc theo trạng thái và tìm kiếm *@
                 <section class="account-panel"
                          data-account-panel="history"
                          style="display:@(initialSection == "history" ? "block" : "none")">
                     <div class="history-tabs">
                         <button type="button" class="history-tab-btn active" data-tab="cho-xac-nhan">Chờ xác nhận</button>
-                        <button type="button" class="history-tab-btn" data-tab="da-tiep-nhan">Đã tiếp nhận</button>
-                        <button type="button" class="history-tab-btn" data-tab="da-den">Đã đến</button>
-                        <button type="button" class="history-tab-btn" data-tab="huy-bo-lo">Hủy / Bỏ lỡ</button>
+                        <button type="button" class="history-tab-btn" data-tab="da-tiep-nhan">
+                            <span>Đã tiếp nhận</span>
+                            <span class="msg-dot" style="display:none;"></span>
+                        </button>
+                        <button type="button" class="history-tab-btn" data-tab="da-den">
+                            <span>Đã đến</span>
+                            <span class="msg-dot" style="display:none;"></span>
+                        </button>
+                        <button type="button" class="history-tab-btn" data-tab="huy-bo-lo">
+                            <span>Hủy / Bỏ lỡ</span>
+                            <span class="msg-dot" style="display:none;"></span>
+                        </button>
                         <button type="button" class="history-tab-btn" data-tab="tat-ca">Tất cả</button>
                     </div>
 
@@ -277,8 +318,15 @@
                         <div id="bookingList" class="p-3">
                             @foreach (var item in Model)
                             {
+                                var hasMessage = !string.IsNullOrWhiteSpace(item.TinNhanAdmin);
+                                var alertClass = string.Equals(item.TrangThai, "Đã hủy", StringComparison.OrdinalIgnoreCase)
+                                    ? "alert-danger"
+                                    : "alert-info";
+
                                 <article class="booking-history-item border rounded-3 p-3 mb-3"
-                                         data-status="@item.TrangThai">
+                                         data-status="@item.TrangThai"
+                                         data-booking-id="@item.MaDatBan"
+                                         data-has-message="@(hasMessage ? "1" : "0")">
                                     <div class="d-flex justify-content-between align-items-start gap-3">
                                         <div>
                                             <h5 class="mb-1">@item.TenNhaHang</h5>
@@ -297,6 +345,19 @@
                                     {
                                         <div class="mt-2">Yêu cầu đặc biệt: @item.YeuCauDacBiet</div>
                                     }
+
+                                    @if (hasMessage)
+                                    {
+                                        <div class="alert @alertClass py-2 px-3 mt-3 mb-0 small">
+                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+                                                <span><strong>Tin nhắn từ nhà hàng:</strong> @item.TinNhanAdmin</span>
+                                                @if (item.ThoiGianTinNhan.HasValue)
+                                                {
+                                                    <span class="text-muted">(@item.ThoiGianTinNhan.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
                                 </article>
                             }
                         </div>
@@ -306,47 +367,25 @@
                     }
                 </section>
 
+                @* Panel 2: Danh sách nhà hàng yêu thích đã lưu *@
                 <section class="account-panel p-4"
                          data-account-panel="favorites"
                          style="display:@(initialSection == "favorites" ? "block" : "none")">
                     <h3 class="mb-3">Danh sách yêu thích</h3>
 
-                    @{
-                        var favList = Session["FavoriteRestaurants"] as System.Collections.Generic.List<Project_NhaHangvaDatBan.Models.FavoriteRestaurantItem>;
-                    }
-
-                    @if (favList == null || !favList.Any())
-                    {
+                    <div id="favoriteEmptyState">
                         <div class="text-muted">
                             Bạn chưa có nhà hàng yêu thích nào.
                         </div>
                         <a class="btn btn-food mt-3" href="@Url.Action("Index", "Home")#nha-hang">
                             Khám phá nhà hàng
                         </a>
-                    }
-                    else
-                    {
-                        <div class="row g-3" id="favoriteItemsContainer">
-                            @foreach (var fav in favList)
-                            {
-                                <div class="col-md-6" id="fav-card-@fav.Id">
-                                    <div class="border rounded-3 p-3 d-flex gap-3 align-items-center bg-white">
-                                        <img src="@fav.Image" alt="@fav.Name" style="width:80px;height:80px;object-fit:cover;border-radius:8px;" />
-                                        <div class="flex-grow-1">
-                                            <div class="fw-bold" style="color:#30231d;">@fav.Name</div>
-                                            <div class="small text-muted mb-2">@fav.Meta</div>
-                                            <div class="d-flex gap-2">
-                                                <a class="btn btn-sm btn-food" href="@Url.Action("Index", "Home")#dat-ban">Đặt bàn</a>
-                                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFavoriteItem('@fav.Id')">Bỏ lưu</button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    }
+                    </div>
+
+                    <div class="row g-3" id="favoriteItemsContainer" style="display:none;"></div>
                 </section>
 
+                @* Panel 3: Cập nhật thông tin cá nhân *@
                 <section class="account-panel p-4"
                          data-account-panel="profile"
                          style="display:@(initialSection == "profile" ? "block" : "none")">
@@ -384,6 +423,7 @@
                     </form>
                 </section>
 
+                @* Panel 4: Đổi mật khẩu tài khoản *@
                 <section class="account-panel p-4"
                          data-account-panel="password"
                          style="display:@(initialSection == "password" ? "block" : "none")">
@@ -415,6 +455,7 @@
                     </form>
                 </section>
 
+                @* Panel 5: Trạng thái liên kết tài khoản mạng xã hội *@
                 <section class="account-panel p-4"
                          data-account-panel="linked"
                          style="display:@(initialSection == "linked" ? "block" : "none")">
@@ -439,6 +480,77 @@
 
 <script>
 //@@ts-nocheck
+        // Các URL endpoint phía server dùng cho chuyển trang và gọi AJAX danh sách yêu thích
+        var BOOKING_HOME_URL = '@Url.Action("Index", "Home")';
+        var GET_FAVORITES_URL = '@Url.Action("GetFavorites", "Account")';
+        var TOGGLE_FAVORITE_URL = '@Url.Action("ToggleFavorite", "Account")';
+        var SEEN_MSG_STORAGE_KEY = "FoodTable_SeenBookingMessages_v1";
+
+        function getSeenBookingIds() {
+            try {
+                var raw = localStorage.getItem(SEEN_MSG_STORAGE_KEY);
+                var arr = raw ? JSON.parse(raw) : [];
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function markBookingsInTabAsSeen(tabKey) {
+            var seen = getSeenBookingIds();
+            var changed = false;
+
+            document.querySelectorAll(".booking-history-item").forEach(function (card) {
+                if (!(card instanceof HTMLElement)) return;
+                if (card.getAttribute("data-has-message") !== "1") return;
+
+                var statusGroup = getHistoryStatus(card.getAttribute("data-status") || "");
+                var bookingId = card.getAttribute("data-booking-id") || "";
+
+                if ((tabKey === "tat-ca" || statusGroup === tabKey) && bookingId && seen.indexOf(bookingId) === -1) {
+                    seen.push(bookingId);
+                    changed = true;
+                }
+            });
+
+            if (changed) {
+                try {
+                    localStorage.setItem(SEEN_MSG_STORAGE_KEY, JSON.stringify(seen));
+                } catch (e) {}
+            }
+        }
+
+        function updateUnreadMessageDots() {
+            var seen = getSeenBookingIds();
+            var unreadByGroup = {
+                "da-tiep-nhan": false,
+                "da-den": false,
+                "huy-bo-lo": false
+            };
+
+            document.querySelectorAll(".booking-history-item").forEach(function (card) {
+                if (!(card instanceof HTMLElement)) return;
+                if (card.getAttribute("data-has-message") !== "1") return;
+
+                var bookingId = card.getAttribute("data-booking-id") || "";
+                if (bookingId && seen.indexOf(bookingId) !== -1) return;
+
+                var statusGroup = getHistoryStatus(card.getAttribute("data-status") || "");
+                if (unreadByGroup.hasOwnProperty(statusGroup)) {
+                    unreadByGroup[statusGroup] = true;
+                }
+            });
+
+            document.querySelectorAll(".history-tab-btn").forEach(function (btn) {
+                var tabKey = btn.getAttribute("data-tab") || "";
+                var dot = btn.querySelector(".msg-dot");
+                if (dot instanceof HTMLElement) {
+                    dot.style.display = unreadByGroup[tabKey] ? "inline-block" : "none";
+                }
+            });
+        }
+
+        // Chuyển đổi giữa các panel chức năng khi bấm menu bên trái
         document.querySelectorAll("[data-account-target]").forEach(function (link) {
             link.addEventListener("click", function (event) {
                 event.preventDefault();
@@ -463,10 +575,14 @@
 
                 if (target === "history") {
                     filterHistoryItems();
+                    updateUnreadMessageDots();
+                } else if (target === "favorites") {
+                    loadFavoritesFromDb();
                 }
             });
         });
 
+        // Chuẩn hóa tiếng Việt không dấu và chữ thường để tìm kiếm lịch sử thuận tiện
         function normalizeHistoryText(value) {
             return (value || "")
                 .toLowerCase()
@@ -475,6 +591,7 @@
                 .replace(/đ/g, "d");
         }
 
+        // Quy đổi chuỗi trạng thái đặt bàn về nhóm khóa tương ứng với từng tab
         function getHistoryStatus(status) {
             var text = normalizeHistoryText(status);
 
@@ -501,11 +618,13 @@
             return "khac";
         }
 
+        // Lọc danh sách lịch sử đặt bàn theo tab trạng thái hiện tại và từ khóa tìm kiếm
         function filterHistoryItems() {
             var searchInput = document.getElementById("txtSearchBooking");
             var rawSearch = searchInput instanceof HTMLInputElement ? searchInput.value.trim() : "";
             var searchText = normalizeHistoryText(rawSearch);
 
+            // Khi có nhập từ khóa tìm kiếm, tự chuyển sang tab "Tất cả" để tìm trên toàn bộ lịch sử
             if (searchText !== "") {
                 var allTabBtn = document.querySelector('.history-tab-btn[data-tab="tat-ca"]');
                 if (allTabBtn && !allTabBtn.classList.contains("active")) {
@@ -546,6 +665,7 @@
             }
         }
 
+        // Bắt sự kiện chuyển tab trạng thái lịch sử đặt bàn
         document.querySelectorAll(".history-tab-btn").forEach(function (button) {
             button.addEventListener("click", function (event) {
                 var currentBtn = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
@@ -556,35 +676,120 @@
                 });
 
                 currentBtn.classList.add("active");
+                var selectedTabKey = currentBtn.getAttribute("data-tab") || "";
+                markBookingsInTabAsSeen(selectedTabKey);
                 filterHistoryItems();
+                updateUnreadMessageDots();
             });
         });
 
+        // Xử lý submit form tìm kiếm lịch sử mà không tải lại trang
         function handleSearchHistory(event) {
             if (event) event.preventDefault();
             filterHistoryItems();
             return false;
         }
 
+        // Lọc trực tiếp khi người dùng gõ vào ô tìm kiếm lịch sử
         var searchInputEl = document.getElementById("txtSearchBooking");
         if (searchInputEl) {
             searchInputEl.addEventListener("input", filterHistoryItems);
         }
 
+        // Chạy lọc và cập nhật chấm đỏ lần đầu khi trang vừa tải
         filterHistoryItems();
+        updateUnreadMessageDots();
 
+        // Escape ký tự đặc biệt HTML để tránh lỗi hiển thị và XSS khi render động
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        // Render danh sách nhà hàng yêu thích hoặc trạng thái rỗng
+        function renderFavoritesList(items) {
+            var container = document.getElementById("favoriteItemsContainer");
+            var emptyState = document.getElementById("favoriteEmptyState");
+            if (!container || !emptyState) return;
+
+            if (!Array.isArray(items) || items.length === 0) {
+                container.innerHTML = "";
+                container.style.display = "none";
+                emptyState.style.display = "block";
+                return;
+            }
+
+            emptyState.style.display = "none";
+            container.style.display = "flex";
+
+            container.innerHTML = items.map(function (fav) {
+                var safeId = escapeHtml(fav.Id || fav.id || "");
+                var safeName = escapeHtml(fav.Name || fav.name || "");
+                var safeMeta = escapeHtml(fav.Meta || fav.meta || "");
+                var safeImg = escapeHtml(fav.Image || fav.image || "");
+
+                return '' +
+                    '<div class="col-md-6" id="fav-card-' + safeId + '">' +
+                        '<div class="border rounded-3 p-3 d-flex gap-3 align-items-center bg-white h-100">' +
+                            '<img src="' + safeImg + '" alt="' + safeName + '" style="width:80px;height:80px;object-fit:cover;border-radius:8px;" />' +
+                            '<div class="flex-grow-1">' +
+                                '<div class="fw-bold" style="color:#30231d;">' + safeName + '</div>' +
+                                '<div class="small text-muted mb-2">' + safeMeta + '</div>' +
+                                '<div class="d-flex gap-2">' +
+                                    '<a class="btn btn-sm btn-food" href="' + BOOKING_HOME_URL + '#dat-ban">Đặt bàn</a>' +
+                                    '<button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFavoriteItem(\'' + safeId + '\')">Bỏ lưu</button>' +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>';
+            }).join("");
+        }
+
+        // Tải danh sách nhà hàng yêu thích từ database qua AJAX
+        function loadFavoritesFromDb() {
+            fetch(GET_FAVORITES_URL, { method: "GET" })
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    if (data && data.success) {
+                        renderFavoritesList(data.items || []);
+                    } else {
+                        renderFavoritesList([]);
+                    }
+                })
+                .catch(function () {
+                    renderFavoritesList([]);
+                });
+        }
+
+        // Xóa một nhà hàng khỏi danh sách yêu thích và cập nhật giao diện
         function removeFavoriteItem(id) {
             var body = new URLSearchParams();
             body.append("id", id);
-            fetch('@Url.Action("ToggleFavorite", "Account")', {
+            fetch(TOGGLE_FAVORITE_URL, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
                 },
                 body: body.toString()
-            }).then(function () {
+            })
+            .then(function (res) { return res.json(); })
+            .then(function () {
                 var el = document.getElementById("fav-card-" + id);
                 if (el) el.remove();
+
+                var container = document.getElementById("favoriteItemsContainer");
+                if (container && container.querySelectorAll("[id^='fav-card-']").length === 0) {
+                    renderFavoritesList([]);
+                }
             });
         }
+
+        // Tải sẵn danh sách yêu thích ngay khi DOM tải xong
+        document.addEventListener("DOMContentLoaded", function () {
+            loadFavoritesFromDb();
+        });
 </script>
