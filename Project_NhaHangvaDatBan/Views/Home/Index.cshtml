@@ -1,22 +1,55 @@
-﻿@{
+﻿@model IEnumerable<Project_NhaHangvaDatBan.Controllers.RestaurantCardData>
+@using System
+@using System.Linq
+@using System.Globalization
+@using System.Collections.Generic
+
+@{
+    // Tiêu đề trang và trạng thái đăng nhập hiện tại
     ViewBag.Title = "Khám phá nhà hàng";
     bool isAuthenticated = Session["UserID"] != null;
 
-    var dbRestaurants = ViewBag.DbRestaurants as System.Collections.Generic.IDictionary<int, Project_NhaHangvaDatBan.Controllers.RestaurantDbInfo>
-                        ?? new System.Collections.Generic.Dictionary<int, Project_NhaHangvaDatBan.Controllers.RestaurantDbInfo>();
+    // Lấy danh sách nhà hàng do HomeController đọc từ SQL
+    var restaurants = Model == null
+        ? new List<Project_NhaHangvaDatBan.Controllers.RestaurantCardData>()
+        : Model.Where(r => r != null).ToList();
 
-    Func<int, string, string> getTen = (id, fallback) =>
-        dbRestaurants.ContainsKey(id) && !string.IsNullOrWhiteSpace(dbRestaurants[id].TenNhaHang)
-            ? dbRestaurants[id].TenNhaHang
-            : fallback;
+    // Ưu tiên các nhà hàng được đánh dấu nổi bật trong SQL
+    var recommendedRestaurants = restaurants.Where(r => r.NoiBat).Take(4).ToList();
+    if (recommendedRestaurants.Count == 0)
+    {
+        recommendedRestaurants = restaurants.Take(4).ToList();
+    }
 
-    Func<int, string, string> getDiaChi = (id, fallback) =>
-        dbRestaurants.ContainsKey(id) && !string.IsNullOrWhiteSpace(dbRestaurants[id].DiaChi)
-            ? dbRestaurants[id].DiaChi
-            : fallback;
+    // Lấy các khu vực thực tế để tạo lựa chọn bộ lọc
+    var restaurantAreas = restaurants
+        .Select(r => r.TenKhuVuc)
+        .Where(area => !String.IsNullOrWhiteSpace(area))
+        .Distinct()
+        .OrderBy(area => area)
+        .ToList();
 
-    Func<int, bool> isVisible = (id) =>
-        !dbRestaurants.ContainsKey(id) || dbRestaurants[id].TrangThai == 1;
+    // Chuyển ảnh trong SQL thành URL để trình duyệt hiển thị
+    Func<string, string> toImageUrl = delegate (string path)
+    {
+        if (String.IsNullOrWhiteSpace(path))
+        {
+            return "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80";
+        }
+
+        if (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return path;
+        }
+
+        if (!path.StartsWith("~/", StringComparison.Ordinal))
+        {
+            path = "~/" + path.TrimStart('~', '/');
+        }
+
+        return Url.Content(path);
+    };
 }
 
 <style>
@@ -1006,23 +1039,39 @@
          data-bs-interval="4500">
 
         <div class="carousel-indicators">
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Ảnh 1"></button>
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="1" aria-label="Ảnh 2"></button>
-            <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="2" aria-label="Ảnh 3"></button>
+            @if (restaurants.Count > 0)
+            {
+                for (int slide = 0; slide < Math.Min(3, restaurants.Count); slide++)
+                {
+                    <button type="button"
+                            data-bs-target="#heroCarousel"
+                            data-bs-slide-to="@slide"
+                            class="@(slide == 0 ? "active" : "")"
+                            aria-label="Ảnh nhà hàng @(slide + 1)"></button>
+                }
+            }
         </div>
 
         <div class="carousel-inner">
-            <div class="carousel-item active">
-                <img src="@Url.Content("~/Content/IMG/Hero/restaurant-1.png")" alt="Không gian nhà hàng 1" />
-            </div>
-            <div class="carousel-item">
-                <img src="@Url.Content("~/Content/IMG/Hero/restaurant-2.png")" alt="Không gian nhà hàng 2" />
-            </div>
-            <div class="carousel-item">
-                <img src="@Url.Content("~/Content/IMG/Hero/restaurant-3.png")" alt="Không gian nhà hàng 3" />
-            </div>
+            @if (restaurants.Count > 0)
+            {
+                for (int slide = 0; slide < Math.Min(3, restaurants.Count); slide++)
+                {
+                    var restaurant = restaurants[slide];
+                    <div class="carousel-item @(slide == 0 ? "active" : "")">
+                        <img src="@toImageUrl(restaurant.DuongDanAnh)"
+                             alt="@restaurant.TenNhaHang" />
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="carousel-item active">
+                    <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1400&q=80"
+                         alt="Không gian nhà hàng FoodTable" />
+                </div>
+            }
         </div>
-
         <button class="carousel-control-prev" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev">
             <span class="carousel-control-prev-icon" aria-hidden="true"></span>
             <span class="visually-hidden">Ảnh trước</span>
@@ -1069,25 +1118,10 @@
             <label class="form-label" for="areaFilter">Khu vực</label>
             <select id="areaFilter" class="form-select">
                 <option value="">Tất cả khu vực</option>
-                <option value="Quận 1">Quận 1</option>
-                <option value="Quận 2">Quận 2</option>
-                <option value="Quận 3">Quận 3</option>
-                <option value="Quận 4">Quận 4</option>
-                <option value="Quận 5">Quận 5</option>
-                <option value="Quận 6">Quận 6</option>
-                <option value="Quận 7">Quận 7</option>
-                <option value="Quận 8">Quận 8</option>
-                <option value="Quận 9">Quận 9</option>
-                <option value="Quận 10">Quận 10</option>
-                <option value="Quận 11">Quận 11</option>
-                <option value="Quận 12">Quận 12</option>
-                <option value="Gò Vấp">Gò Vấp</option>
-                <option value="Bình Thạnh">Bình Thạnh</option>
-                <option value="Tân Bình">Tân Bình</option>
-                <option value="Tân Phú">Tân Phú</option>
-                <option value="Phú Nhuận">Phú Nhuận</option>
-                <option value="Bình Tân">Bình Tân</option>
-                <option value="Thủ Đức">Thủ Đức</option>
+                @foreach (var area in restaurantAreas)
+                {
+                    <option value="@area">@area</option>
+                }
             </select>
         </div>
 
@@ -1168,103 +1202,59 @@
         </div>
 
         <div class="row g-4">
-            @if (isVisible(12))
+            @if (recommendedRestaurants.Any())
             {
-                var ten12 = getTen(12, "Bếp Xưa Sài Gòn");
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="card h-100 border-0 shadow-sm rounded-3 overflow-hidden rec-card">
-                        <div class="position-relative">
-                            <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=80"
-                                 class="card-img-top" alt="@ten12" style="height: 185px; object-fit: cover;">
-                            <span class="badge bg-danger position-absolute top-0 start-0 m-2">Đề xuất</span>
-                        </div>
-                        <div class="card-body d-flex flex-column">
-                            <h5 class="card-title fw-bold mb-1" style="color:#30231d; font-size: 1.05rem;">@ten12</h5>
-                            <div class="small text-muted mb-1">Quận 3 · Món Việt</div>
-                            <div class="small fw-semibold text-warning mb-2">&#9733; 4.8 <span class="text-muted fw-normal">(164)</span></div>
-                            <p class="card-text small text-muted flex-grow-1">
-                                Mâm cơm Việt đậm đà vị nhà trong không gian gỗ ấm cúng.
-                            </p>
-                            <div class="d-flex gap-2 mt-2">
-                                <button type="button" class="btn btn-sm btn-food w-100 fw-semibold rec-book-btn" data-restaurant="@ten12">Đặt bàn ngay</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            }
+                foreach (var restaurant in recommendedRestaurants)
+                {
+                    var khuVuc = String.IsNullOrWhiteSpace(restaurant.TenKhuVuc)
+                        ? "TP.HCM"
+                        : restaurant.TenKhuVuc;
+                    var amThuc = String.IsNullOrWhiteSpace(restaurant.TenLoaiAmThuc)
+                        ? "Ẩm thực"
+                        : restaurant.TenLoaiAmThuc;
+                    var anh = toImageUrl(restaurant.DuongDanAnh);
+                    var moTa = String.IsNullOrWhiteSpace(restaurant.MoTa)
+                        ? "Nhà hàng đang cập nhật mô tả."
+                        : restaurant.MoTa;
 
-            @if (isVisible(13))
-            {
-                var ten13 = getTen(13, "Kyoto Ramen Bar");
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="card h-100 border-0 shadow-sm rounded-3 overflow-hidden rec-card">
-                        <div class="position-relative">
-                            <img src="https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=600&q=80"
-                                 class="card-img-top" alt="@ten13" style="height: 185px; object-fit: cover;">
-                            <span class="badge bg-danger position-absolute top-0 start-0 m-2">Nổi bật</span>
-                        </div>
-                        <div class="card-body d-flex flex-column">
-                            <h5 class="card-title fw-bold mb-1" style="color:#30231d; font-size: 1.05rem;">@ten13</h5>
-                            <div class="small text-muted mb-1">Quận 1 · Món Nhật</div>
-                            <div class="small fw-semibold text-warning mb-2">&#9733; 4.7 <span class="text-muted fw-normal">(138)</span></div>
-                            <p class="card-text small text-muted flex-grow-1">
-                                Ramen nước dùng ninh 18 giờ, gyoza áp chảo và quầy bar kiểu Nhật.
-                            </p>
-                            <div class="d-flex gap-2 mt-2">
-                                <button type="button" class="btn btn-sm btn-food w-100 fw-semibold rec-book-btn" data-restaurant="@ten13">Đặt bàn ngay</button>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <div class="card h-100 border-0 shadow-sm rounded-3 overflow-hidden rec-card">
+                            <div class="position-relative">
+                                <img src="@anh"
+                                     class="card-img-top"
+                                     alt="@restaurant.TenNhaHang"
+                                     style="height: 185px; object-fit: cover;">
+                                <span class="badge bg-danger position-absolute top-0 start-0 m-2">
+                                    Đề xuất
+                                </span>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <h5 class="card-title fw-bold mb-1"
+                                    style="color:#30231d; font-size: 1.05rem;">
+                                    @restaurant.TenNhaHang
+                                </h5>
+                                <div class="small text-muted mb-1">@khuVuc · @amThuc</div>
+                                <div class="small fw-semibold text-warning mb-2">
+                                    &#9733; @restaurant.DiemDanhGia.ToString("0.0", CultureInfo.InvariantCulture)
+                                    <span class="text-muted fw-normal">(@restaurant.SoLuotDanhGia)</span>
+                                </div>
+                                <p class="card-text small text-muted flex-grow-1">@moTa</p>
+                                <div class="d-flex gap-2 mt-2">
+                                    <button type="button"
+                                            class="btn btn-sm btn-food w-100 fw-semibold rec-book-btn"
+                                            data-restaurant="@restaurant.TenNhaHang">
+                                        Đặt bàn ngay
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                }
             }
-
-            @if (isVisible(14))
+            else
             {
-                var ten14 = getTen(14, "La Terrasse Bistro");
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="card h-100 border-0 shadow-sm rounded-3 overflow-hidden rec-card">
-                        <div class="position-relative">
-                            <img src="https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=600&q=80"
-                                 class="card-img-top" alt="@ten14" style="height: 185px; object-fit: cover;">
-                            <span class="badge bg-danger position-absolute top-0 start-0 m-2">Đề xuất</span>
-                        </div>
-                        <div class="card-body d-flex flex-column">
-                            <h5 class="card-title fw-bold mb-1" style="color:#30231d; font-size: 1.05rem;">@ten14</h5>
-                            <div class="small text-muted mb-1">Thủ Đức · Món Âu</div>
-                            <div class="small fw-semibold text-warning mb-2">&#9733; 4.9 <span class="text-muted fw-normal">(210)</span></div>
-                            <p class="card-text small text-muted flex-grow-1">
-                                Ẩm thực Địa Trung Hải, sân hiên thoáng mát và thực đơn rượu vang.
-                            </p>
-                            <div class="d-flex gap-2 mt-2">
-                                <button type="button" class="btn btn-sm btn-food w-100 fw-semibold rec-book-btn" data-restaurant="@ten14">Đặt bàn ngay</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            }
-
-            @if (isVisible(15))
-            {
-                var ten15 = getTen(15, "Gangnam BBQ Garden");
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="card h-100 border-0 shadow-sm rounded-3 overflow-hidden rec-card">
-                        <div class="position-relative">
-                            <img src="https://images.unsplash.com/photo-1544148103-0773bf10d330?auto=format&fit=crop&w=600&q=80"
-                                 class="card-img-top" alt="@ten15" style="height: 185px; object-fit: cover;">
-                            <span class="badge bg-danger position-absolute top-0 start-0 m-2">Yêu thích</span>
-                        </div>
-                        <div class="card-body d-flex flex-column">
-                            <h5 class="card-title fw-bold mb-1" style="color:#30231d; font-size: 1.05rem;">@ten15</h5>
-                            <div class="small text-muted mb-1">Quận 7 · Món Hàn</div>
-                            <div class="small fw-semibold text-warning mb-2">&#9733; 4.7 <span class="text-muted fw-normal">(127)</span></div>
-                            <p class="card-text small text-muted flex-grow-1">
-                                Nướng than hoa không khói, sườn bò ướp sốt lê và lẩu tokbokki.
-                            </p>
-                            <div class="d-flex gap-2 mt-2">
-                                <button type="button" class="btn btn-sm btn-food w-100 fw-semibold rec-book-btn" data-restaurant="@ten15">Đặt bàn ngay</button>
-                            </div>
-                        </div>
-                    </div>
+                <div class="col-12">
+                    <p class="text-secondary">Chưa có nhà hàng nổi bật trong SQL.</p>
                 </div>
             }
         </div>
@@ -1273,232 +1263,98 @@
     <h2 class="section-title">Nhà hàng nổi bật</h2>
 
     <div class="row g-4" id="restaurantList">
-        @if (isVisible(1))
+        @if (restaurants.Any())
         {
-            var ten1 = getTen(1, "The Garden Bistro");
-            var dc1 = getDiaChi(1, "18 Nam Kỳ Khởi Nghĩa, Phường Nguyễn Thái Bình, Quận 1, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="the-garden-bistro"
-                 data-db-id="1"
-                 data-address="@dc1"
-                 data-area="Quận 1" data-cuisine="Món Âu" data-price="650" data-purpose="Hẹn hò|Tiệc/Hội nghị">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80" alt="Không gian @ten1" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten1</h3>
-                        <p class="text-secondary mb-2">Quận 1 · Món Âu</p>
-                        <p class="restaurant-rating">★ 4.8 <span class="text-secondary fw-normal">(256 đánh giá)</span></p>
-                        <p class="card-text">Nhà hàng Âu với không gian xanh, phù hợp cho buổi tối và gặp gỡ bạn bè.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        }
+            @* Giữ đủ nhà hàng trong HTML để bộ lọc và cửa sổ đặt bàn vẫn tìm được toàn bộ dữ liệu.
+                Trang chủ chỉ hiện 9 thẻ đầu tiên khi chưa tìm kiếm/lọc. *@
+            foreach (var restaurantEntry in restaurants.Select((item, index) => new { Restaurant = item, Index = index }))
+            {
+                var restaurant = restaurantEntry.Restaurant;
+                // Chuẩn bị dữ liệu nhà hàng để hiển thị và lọc
+                var khuVuc = String.IsNullOrWhiteSpace(restaurant.TenKhuVuc)
+                    ? "TP.HCM"
+                    : restaurant.TenKhuVuc;
+                var amThuc = String.IsNullOrWhiteSpace(restaurant.TenLoaiAmThuc)
+                    ? "Ẩm thực"
+                    : restaurant.TenLoaiAmThuc;
+                var diaChi = restaurant.DiaChi ?? "";
+                var phuHop = restaurant.PhuHopVoi ?? "";
+                var moTa = String.IsNullOrWhiteSpace(restaurant.MoTa)
+                    ? "Nhà hàng đang cập nhật mô tả."
+                    : restaurant.MoTa;
+                var anh = toImageUrl(restaurant.DuongDanAnh);
+                var gioHoatDong = restaurant.GioHoatDong ?? "";
+                var giaLoc = restaurant.GiaTrungBinh >= 1000
+                    ? restaurant.GiaTrungBinh / 1000m
+                    : restaurant.GiaTrungBinh;
+                var giaVnd = restaurant.GiaTrungBinh >= 1000
+                    ? restaurant.GiaTrungBinh
+                    : restaurant.GiaTrungBinh * 1000m;
+                var monAn = restaurant.MonAn
+                    ?? new List<Project_NhaHangvaDatBan.Controllers.RestaurantDishData>();
 
-        @if (isVisible(2))
-        {
-            var ten2 = getTen(2, "Maison Steak");
-            var dc2 = getDiaChi(2, "123 Đường Lê Lợi, Phường Bến Nghé, Quận 1, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="maison-steak"
-                 data-db-id="2"
-                 data-address="@dc2"
-                 data-area="Quận 1" data-cuisine="Món Âu" data-price="450" data-purpose="Hẹn hò|Tiếp khách">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=900&q=80" alt="Món ăn tại @ten2" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten2</h3>
-                        <p class="text-secondary mb-2">Quận 1 · Món Âu</p>
-                        <p class="restaurant-rating">★ 4.7 <span class="text-secondary fw-normal">(189 đánh giá)</span></p>
-                        <p class="card-text">Phục vụ steak trong không gian ấm cúng, phù hợp cho gia đình và bạn bè.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        }
+                <div class="col-sm-6 col-lg-4 restaurant-item @(restaurantEntry.Index >= 9 ? "d-none" : "")"
+                     data-id="@restaurant.MaNhaHang"
+                     data-db-id="@restaurant.MaNhaHang"
+                     data-address="@diaChi"
+                     data-area="@khuVuc"
+                     data-cuisine="@amThuc"
+                     data-price="@giaLoc.ToString(CultureInfo.InvariantCulture)"
+                     data-price-vnd="@giaVnd.ToString(CultureInfo.InvariantCulture)"
+                     data-purpose="@phuHop"
+                     data-hours="@gioHoatDong">
+                    <article class="card restaurant-card">
+                        <img class="card-img-top"
+                             src="@anh"
+                             alt="@restaurant.TenNhaHang"
+                             loading="lazy" />
+                        <div class="card-body d-flex flex-column">
+                            <h3 class="card-title h5">@restaurant.TenNhaHang</h3>
+                            <p class="text-secondary mb-2">@khuVuc · @amThuc</p>
+                            <p class="restaurant-rating">
+                                ★ @restaurant.DiemDanhGia.ToString("0.0", CultureInfo.InvariantCulture)
+                                <span class="text-secondary fw-normal">(@restaurant.SoLuotDanhGia đánh giá)</span>
+                            </p>
+                            <p class="card-text">@moTa</p>
 
-        @if (isVisible(3))
-        {
-            var ten3 = getTen(3, "Đông Phương");
-            var dc3 = getDiaChi(3, "88 Trần Hưng Đạo, Phường 7, Quận 5, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="dong-phuong"
-                 data-db-id="3"
-                 data-address="@dc3"
-                 data-area="Quận 5" data-cuisine="Món Hoa" data-price="250" data-purpose="Ăn gia đình|Họp nhóm">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=900&q=80" alt="Không gian nhà hàng @ten3" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten3</h3>
-                        <p class="text-secondary mb-2">Quận 5 · Món Hoa</p>
-                        <p class="restaurant-rating">★ 4.6 <span class="text-secondary fw-normal">(142 đánh giá)</span></p>
-                        <p class="card-text">Ẩm thực Trung Hoa với các món truyền thống và không gian dùng bữa riêng.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        }
+                            @* Lưu món ăn lấy từ SQL để cửa sổ chi tiết hiển thị *@
+                            @foreach (var dish in monAn.Take(3))
+                            {
+                                var dishPrice = dish.GiaThamKhao.ToString(
+                                    "N0",
+                                    CultureInfo.GetCultureInfo("vi-VN")) + "đ";
 
-        @if (isVisible(4))
-        {
-            var ten4 = getTen(4, "Mộc Việt Quán");
-            var dc4 = getDiaChi(4, "215 Sư Vạn Hạnh / Võ Văn Tần, Quận 3, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="moc-viet-quan"
-                 data-db-id="4"
-                 data-address="@dc4"
-                 data-area="Quận 3" data-cuisine="Món Việt" data-price="120" data-purpose="Ăn gia đình|Họp nhóm">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80" alt="Món ăn Việt Nam tại @ten4" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten4</h3>
-                        <p class="text-secondary mb-2">Quận 3 · Món Việt</p>
-                        <p class="restaurant-rating">★ 4.9 <span class="text-secondary fw-normal">(98 đánh giá)</span></p>
-                        <p class="card-text">Những món Việt quen thuộc trong không gian gần gũi, ấm cúng.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        }
+                                <span class="restaurant-dish-data"
+                                      hidden
+                                      data-name="@dish.TenMon"
+                                      data-price="@dishPrice"
+                                      data-img="@toImageUrl(dish.HinhAnh)"></span>
+                            }
 
-        @if (isVisible(5))
-        {
-            var ten5 = getTen(5, "Sakura Table");
-            var dc5 = getDiaChi(5, "45 Thái Văn Lung, Phường Bến Nghé, Quận 1, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="sakura-table"
-                 data-db-id="5"
-                 data-address="@dc5"
-                 data-area="Quận 1" data-cuisine="Món Nhật" data-price="420" data-purpose="Hẹn hò|Tiếp khách">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="@Url.Content("~/Content/IMG/Restaurants/restaurant-5.jpg")" alt="Sushi và sashimi tại @ten5" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten5</h3>
-                        <p class="text-secondary mb-2">Quận 1 · Món Nhật</p>
-                        <p class="restaurant-rating">★ 4.8 <span class="text-secondary fw-normal">(112 đánh giá mẫu)</span></p>
-                        <p class="card-text">Sushi, sashimi và các món Nhật trong không gian yên tĩnh, hiện đại.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
+                            <div class="mt-auto d-flex gap-2">
+                                <button class="btn btn-outline-danger favorite-button"
+                                        type="button">
+                                    ♡ Yêu thích
+                                </button>
+                                <a class="btn btn-food ms-auto detail-link"
+                                   href="#chi-tiet">
+                                    Xem chi tiết
+                                </a>
+                            </div>
                         </div>
-                    </div>
-                </article>
-            </div>
+                    </article>
+                </div>
+            }
         }
-
-        @if (isVisible(6))
+        else
         {
-            var ten6 = getTen(6, "Seoul House");
-            var dc6 = getDiaChi(6, "102 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="seoul-house"
-                 data-db-id="6"
-                 data-address="@dc6"
-                 data-area="Quận 7" data-cuisine="Món Hàn" data-price="380" data-purpose="Họp nhóm|Sinh nhật|Tiệc/Hội nghị">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="@Url.Content("~/Content/IMG/Restaurants/restaurant-6.jpg")" alt="Thịt nướng kiểu Hàn tại @ten6" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten6</h3>
-                        <p class="text-secondary mb-2">Quận 7 · Món Hàn</p>
-                        <p class="restaurant-rating">★ 4.7 <span class="text-secondary fw-normal">(96 đánh giá mẫu)</span></p>
-                        <p class="card-text">Thịt nướng kiểu Hàn ăn kèm nhiều món phụ, phù hợp đi nhóm và tổ chức sinh nhật.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        }
-
-        @if (isVisible(7))
-        {
-            var ten7 = getTen(7, "Gánh Quê Buffet");
-            var dc7 = getDiaChi(7, "152 Võ Văn Tần, Phường Võ Thị Sáu, Quận 3, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="ganh-que-buffet"
-                 data-db-id="7"
-                 data-address="@dc7"
-                 data-area="Quận 3" data-cuisine="Buffet" data-price="299" data-purpose="Ăn gia đình|Họp nhóm|Tiệc/Hội nghị">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="@Url.Content("~/Content/IMG/Restaurants/restaurant-7.jpg")" alt="Các món ăn tại @ten7" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten7</h3>
-                        <p class="text-secondary mb-2">Quận 3 · Buffet</p>
-                        <p class="restaurant-rating">★ 4.6 <span class="text-secondary fw-normal">(84 đánh giá mẫu)</span></p>
-                        <p class="card-text">Buffet các món Việt quen thuộc, có nhiều lựa chọn cho gia đình và nhóm bạn.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        }
-
-        @if (isVisible(8))
-        {
-            var ten8 = getTen(8, "Hải Sản Bến Gió");
-            var dc8 = getDiaChi(8, "48 Kha Vạn Cân, Phường Hiệp Bình Chánh, TP. Thủ Đức, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="hai-san-ben-gio"
-                 data-db-id="8"
-                 data-address="@dc8"
-                 data-area="Thủ Đức" data-cuisine="Hải sản" data-price="550" data-purpose="Ăn gia đình|Sinh nhật|Tiếp khách">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="@Url.Content("~/Content/IMG/Restaurants/restaurant-8.jpg")" alt="Hải sản tại @ten8" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten8</h3>
-                        <p class="text-secondary mb-2">Thủ Đức · Hải sản</p>
-                        <p class="restaurant-rating">★ 4.5 <span class="text-secondary fw-normal">(75 đánh giá mẫu)</span></p>
-                        <p class="card-text">Tôm, cua, cá và các món hải sản chế biến theo yêu cầu trong không gian thoáng.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        }
-
-        @if (isVisible(9))
-        {
-            var ten9 = getTen(9, "Lẩu Mộc Garden");
-            var dc9 = getDiaChi(9, "86 Nguyễn Gia Trí, Phường 25, Quận Bình Thạnh, TP.HCM");
-            <div class="col-sm-6 col-lg-4 restaurant-item"
-                 data-id="lau-moc-garden"
-                 data-db-id="9"
-                 data-address="@dc9"
-                 data-area="Bình Thạnh" data-cuisine="Lẩu" data-price="280" data-purpose="Ăn gia đình|Họp nhóm|Sinh nhật">
-                <article class="card restaurant-card">
-                    <img class="card-img-top" src="@Url.Content("~/Content/IMG/Restaurants/restaurant-9.jpg")" alt="Lẩu nấm tại @ten9" />
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">@ten9</h3>
-                        <p class="text-secondary mb-2">Bình Thạnh · Lẩu</p>
-                        <p class="restaurant-rating">★ 4.8 <span class="text-secondary fw-normal">(102 đánh giá mẫu)</span></p>
-                        <p class="card-text">Lẩu nấm, rau tươi và không gian xanh cho những buổi gặp mặt thân mật.</p>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                            <a class="btn btn-food ms-auto" href="#chi-tiet">Xem chi tiết</a>
-                        </div>
-                    </div>
-                </article>
+            <div class="col-12">
+                <div class="alert alert-warning" role="alert">
+                    Chưa có dữ liệu nhà hàng. Hãy kiểm tra SQL Server và dữ liệu trong cơ sở dữ liệu.
+                </div>
             </div>
         }
     </div>
-
     <p id="noResults" class="alert alert-info mt-4 d-none">
         Không tìm thấy nhà hàng phù hợp.
     </p>
@@ -1580,7 +1436,7 @@
 <section id="dat-ban" class="mt-5">
     <div class="booking-experience">
         <aside class="booking-visual">
-            <img src="@Url.Content("~/Content/IMG/Hero/restaurant-1.png")" alt="Không gian ấm cúng của nhà hàng" />
+            <img src="@Url.Content("~/Content/IMG/Hero/restaurant-1.png")" alt="Không gian nhà hàng" />
             <div class="booking-visual-copy">
                 <div class="booking-hero-badge mb-2">FoodTable · Đặt bàn dễ dàng</div>
                 <h3 class="booking-hero-title">Một chỗ ngồi đẹp, một buổi tối đáng nhớ.</h3>
@@ -1786,133 +1642,14 @@
 @section scripts {
     <script>
         (function () {
-            // Danh sách tên nhà hàng đang ở trạng thái Tạm ẩn (TrangThai = 0) từ SQL Server
-            const hiddenRestaurantNames = @Html.Raw(
-                Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.HiddenRestaurants ?? new System.Collections.Generic.List<string>())
-            );
-            const hiddenSet = new Set(
-                Array.isArray(hiddenRestaurantNames)
-                    ? hiddenRestaurantNames.map(function (n) { return String(n || "").trim().toLowerCase(); }).filter(Boolean)
-                    : []
-            );
+            // Danh sách từ SQL chỉ gồm nhà hàng có thể hiển thị
+            const hiddenSet = new Set();
 
             function isHiddenRestaurant(name) {
-                if (!name) return false;
-                return hiddenSet.has(String(name).trim().toLowerCase());
+                return false;
             }
 
-            // Loại bỏ các nhà hàng đang tạm ẩn khỏi mục Nhà hàng nổi bật và Nhà hàng được đề xuất
-            document.querySelectorAll(".restaurant-item").forEach(function (item) {
-                const titleEl = item.querySelector(".card-title");
-                const name = titleEl && titleEl.textContent ? titleEl.textContent.trim() : "";
-                if (isHiddenRestaurant(name)) {
-                    item.remove();
-                }
-            });
-
-            document.querySelectorAll(".rec-card").forEach(function (card) {
-                const titleEl = card.querySelector(".card-title");
-                const name = titleEl && titleEl.textContent ? titleEl.textContent.trim() : "";
-                if (isHiddenRestaurant(name)) {
-                    const colWrapper = card.closest('[class*="col-"]');
-                    if (colWrapper) colWrapper.remove();
-                }
-            });
-
-            // Dữ liệu chi tiết bổ sung (địa chỉ, bản đồ, món ăn) theo mã nhà hàng
-            const restaurantExtraData = {
-                "the-garden-bistro": {
-                    tags: ["Hẹn hò", "Tiệc/Hội nghị"],
-                    address: "18 Nam Kỳ Khởi Nghĩa, Phường Nguyễn Thái Bình, Quận 1, TP.HCM",
-                    mapQuery: "18 Nam Kỳ Khởi Nghĩa, Quận 1, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Thăn bò nướng sốt tiêu đen", price: "340.000đ", img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Mì Ý hải sản sốt cà chua", price: "185.000đ", img: "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Salad cá ngừ trộn dầu giấm", price: "120.000đ", img: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                },
-                "maison-steak": {
-                    tags: ["Hẹn hò", "Tiếp khách"],
-                    address: "123 Đường Lê Lợi, Phường Bến Nghé, Quận 1, TP.HCM",
-                    mapQuery: "123 Đường Lê Lợi, Quận 1, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Ribeye bò Mỹ áp chảo", price: "390.000đ", img: "https://images.unsplash.com/photo-1558030006-450675393462?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Cá hồi áp chảo sốt bơ tỏi", price: "295.000đ", img: "https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Khoai tây nghiền phô mai", price: "85.000đ", img: "https://images.unsplash.com/photo-1518013431117-eb1465fa5752?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                },
-                "dong-phuong": {
-                    tags: ["Ăn gia đình", "Họp nhóm"],
-                    address: "88 Trần Hưng Đạo, Phường 7, Quận 5, TP.HCM",
-                    mapQuery: "88 Trần Hưng Đạo, Quận 5, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Vịt quay da giòn kiểu Hoa", price: "320.000đ", img: "https://images.unsplash.com/photo-1518492104633-130d0cc84637?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Há cảo tôm tươi hấp xửng", price: "75.000đ", img: "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Đậu hũ Tứ Xuyên sốt cay", price: "110.000đ", img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                },
-                "moc-viet-quan": {
-                    tags: ["Ăn gia đình", "Họp nhóm"],
-                    address: "215 Sư Vạn Hạnh / Võ Văn Tần, Quận 3, TP.HCM",
-                    mapQuery: "Quận 3, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Cá lóc kho tộ nước dừa", price: "115.000đ", img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Canh chua cá bông lau", price: "110.000đ", img: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Gỏi cuốn tôm thịt mắm nêm", price: "65.000đ", img: "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                },
-                "sakura-table": {
-                    tags: ["Hẹn hò", "Tiếp khách"],
-                    address: "45 Thái Văn Lung, Phường Bến Nghé, Quận 1, TP.HCM",
-                    mapQuery: "45 Thái Văn Lung, Quận 1, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Set Sashimi cá hồi & cá trích", price: "260.000đ", img: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Cơm lươn Nhật nướng Unagi", price: "225.000đ", img: "https://images.unsplash.com/photo-1617196034796-73dfa7b1fd56?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Tempura tôm & rau củ", price: "140.000đ", img: "https://images.unsplash.com/photo-1580822184713-fc5400e7fe10?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                },
-                "seoul-house": {
-                    tags: ["Họp nhóm", "Sinh nhật", "Tiệc/Hội nghị"],
-                    address: "102 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP.HCM",
-                    mapQuery: "102 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Ba chỉ bò Mỹ nướng sốt Hàn", price: "175.000đ", img: "https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Cơm trộn bát đá Bulgogi", price: "125.000đ", img: "https://images.unsplash.com/photo-1553163147-622ab57be1c7?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Lẩu kim chi thịt heo", price: "240.000đ", img: "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                },
-                "ganh-que-buffet": {
-                    tags: ["Ăn gia đình", "Họp nhóm", "Tiệc/Hội nghị"],
-                    address: "152 Võ Văn Tần, Phường Võ Thị Sáu, Quận 3, TP.HCM",
-                    mapQuery: "152 Võ Văn Tần, Quận 3, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Bánh xèo miền Tây giòn rụm", price: "85.000đ", img: "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Nem nướng Nha Trang", price: "95.000đ", img: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Chè khúc bạch nhãn nhục", price: "45.000đ", img: "https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                },
-                "hai-san-ben-gio": {
-                    tags: ["Ăn gia đình", "Sinh nhật", "Tiếp khách"],
-                    address: "48 Kha Vạn Cân, Phường Hiệp Bình Chánh, TP. Thủ Đức, TP.HCM",
-                    mapQuery: "48 Kha Vạn Cân, TP. Thủ Đức, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Tôm sú nướng muối ớt xanh", price: "240.000đ", img: "https://images.unsplash.com/photo-1559737558-2bf22b72f2fb?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Cua biển rang me chua ngọt", price: "390.000đ", img: "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Hàu sữa nướng phô mai", price: "130.000đ", img: "https://images.unsplash.com/photo-1535140728325-a4d3707eee61?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                },
-                "lau-moc-garden": {
-                    tags: ["Ăn gia đình", "Họp nhóm", "Sinh nhật"],
-                    address: "86 Nguyễn Gia Trí, Phường 25, Quận Bình Thạnh, TP.HCM",
-                    mapQuery: "86 Nguyễn Gia Trí, Quận Bình Thạnh, TP. Hồ Chí Minh",
-                    dishes: [
-                        { name: "Lẩu nấm thiên nhiên thanh ngọt", price: "290.000đ", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Nấm đùi gà áp chảo bơ tỏi", price: "95.000đ", img: "https://images.unsplash.com/photo-1504544750208-dc0358e63f7f?auto=format&fit=crop&w=400&q=80" },
-                        { name: "Rau xanh vườn trồng theo mùa", price: "65.000đ", img: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=400&q=80" }
-                    ]
-                }
-            };
-
+            // Dữ liệu chi tiết lấy trực tiếp từ thuộc tính của thẻ nhà hàng
             const searchInput = document.getElementById("searchInput");
             const searchButton = document.getElementById("searchButton");
             const areaFilter = document.getElementById("areaFilter");
@@ -1948,7 +1685,7 @@
                 });
             });
 
-            // Xử lý modal chi tiết nhà hàng và bản đồ nhúng
+            // Xử lý cửa sổ chi tiết nhà hàng và bản đồ
             function closeDetailModal() {
                 if (detailSection) {
                     detailSection.classList.add("d-none");
@@ -1958,95 +1695,143 @@
 
             function setMapLocation(query, addressLabel) {
                 if (detailMapIframe) {
-                    detailMapIframe.src = "https://maps.google.com/maps?q=" + encodeURIComponent(query) + "&hl=vi&z=15&output=embed";
+                    detailMapIframe.src =
+                        "https://maps.google.com/maps?q=" +
+                        encodeURIComponent(query) +
+                        "&hl=vi&z=15&output=embed";
                 }
+
                 if (detailMapAddress) {
                     detailMapAddress.textContent = addressLabel || query;
                 }
             }
 
-            document.getElementById("restaurantList")
-                .addEventListener("click", function (event) {
+            const restaurantListElement = document.getElementById("restaurantList");
+            if (restaurantListElement) {
+                restaurantListElement.addEventListener("click", function (event) {
                     const target = event.target instanceof Element ? event.target : null;
-                    const detailLink = target ? target.closest('a[href="#chi-tiet"]') : null;
-
-                    if (!detailLink) {
-                        return;
-                    }
+                    const detailLink = target ? target.closest(".detail-link") : null;
+                    if (!detailLink) return;
 
                     event.preventDefault();
 
                     const restaurant = detailLink.closest(".restaurant-item");
                     if (!restaurant) return;
 
-                    const restId = restaurant.dataset.id || "";
-                    const dbAddress = (restaurant.dataset.address || "").trim();
-                    const extra = restaurantExtraData[restId] || {
-                        tags: (restaurant.dataset.purpose || "").split("|").filter(Boolean),
-                        address: restaurant.dataset.area || "TP. Hồ Chí Minh",
-                        mapQuery: restaurant.dataset.area || "TP. Hồ Chí Minh",
-                        dishes: []
-                    };
+                    const nameElement = restaurant.querySelector(".card-title");
+                    const metaElement = restaurant.querySelector(".text-secondary.mb-2");
+                    const ratingElement = restaurant.querySelector(".restaurant-rating");
+                    const descriptionElement = restaurant.querySelector(".card-text");
+                    const imageElement = restaurant.querySelector(".card-img-top");
 
-                    const finalAddress = dbAddress || extra.address;
-                    const finalMapQuery = dbAddress || extra.mapQuery;
+                    const restaurantName = nameElement
+                        ? nameElement.textContent.trim()
+                        : "";
+                    currentSelectedRestaurantName = restaurantName;
 
-                    const titleEl = restaurant.querySelector(".card-title");
-                    const name = titleEl && titleEl.textContent ? titleEl.textContent.trim() : "";
-                    currentSelectedRestaurantName = name;
+                    const address = restaurant.dataset.address || "TP. Hồ Chí Minh";
+                    const mapQuery = address;
+                    const purposes = (restaurant.dataset.purpose || "")
+                        .split(/[|,]/)
+                        .map(function (value) { return value.trim(); })
+                        .filter(Boolean);
+                    const price = Number(restaurant.dataset.priceVnd || 0);
 
-                    const image = restaurant.querySelector(".card-img-top");
-                    const meta = restaurant.querySelector(".text-secondary.mb-2");
-                    const rating = restaurant.querySelector(".restaurant-rating");
-                    const description = restaurant.querySelector(".card-text");
-                    const price = Number(restaurant.dataset.price || 0);
-                    const purposes = (restaurant.dataset.purpose || "").split("|").join(" · ");
-
-                    if (detailImage && image) {
-                        detailImage.setAttribute("src", image.getAttribute("src") || "");
-                        detailImage.setAttribute("alt", "Ảnh nhà hàng " + name);
+                    if (detailImage && imageElement) {
+                        detailImage.src = imageElement.getAttribute("src") || "";
+                        detailImage.alt = "Ảnh nhà hàng " + restaurantName;
                     }
 
-                    const nameEl = document.getElementById("detailName");
-                    if (nameEl) nameEl.textContent = name;
+                    const detailName = document.getElementById("detailName");
+                    if (detailName) detailName.textContent = restaurantName;
 
-                    const metaEl = document.getElementById("detailMeta");
-                    if (metaEl) metaEl.textContent = meta && meta.textContent ? meta.textContent.trim() : "";
-
-                    const ratingEl = document.getElementById("detailRating");
-                    if (ratingEl) ratingEl.textContent = rating && rating.textContent ? rating.textContent.trim().replace(/\s+/g, " ") : "";
-
-                    const descEl = document.getElementById("detailDescription");
-                    if (descEl) descEl.textContent = description && description.textContent ? description.textContent.trim() : "";
-
-                    const priceEl = document.getElementById("detailPrice");
-                    if (priceEl) priceEl.textContent = price ? (price * 1000).toLocaleString("vi-VN") + "đ/người" : "Chưa cập nhật";
-
-                    const purposeEl = document.getElementById("detailPurpose");
-                    if (purposeEl) purposeEl.textContent = purposes || "Chưa cập nhật";
-
-                    const tagsEl = document.getElementById("detailTags");
-                    if (tagsEl) {
-                        tagsEl.innerHTML = (extra.tags || []).map(function (t) {
-                            return '<span class="ft-tag-pill">' + t + '</span>';
-                        }).join("");
+                    const detailMeta = document.getElementById("detailMeta");
+                    if (detailMeta) {
+                        detailMeta.textContent = metaElement
+                            ? metaElement.textContent.trim()
+                            : "";
                     }
 
-                    const dishesEl = document.getElementById("detailDishes");
-                    if (dishesEl) {
-                        dishesEl.innerHTML = (extra.dishes || []).slice(0, 3).map(function (d) {
-                            return '<div class="ft-dish-card">' +
-                                '<img src="' + d.img + '" alt="' + d.name + '" />' +
-                                '<div class="ft-dish-name">' + d.name + '</div>' +
-                                '<div class="ft-dish-price">' + d.price + '</div>' +
-                                '</div>';
-                        }).join("");
+                    const detailRating = document.getElementById("detailRating");
+                    if (detailRating) {
+                        detailRating.textContent = ratingElement
+                            ? ratingElement.textContent.trim().replace(/\s+/g, " ")
+                            : "";
+                    }
+
+                    const detailDescription = document.getElementById("detailDescription");
+                    if (detailDescription) {
+                        detailDescription.textContent = descriptionElement
+                            ? descriptionElement.textContent.trim()
+                            : "";
+                    }
+
+                    const detailPrice = document.getElementById("detailPrice");
+                    if (detailPrice) {
+                        detailPrice.textContent = price > 0
+                            ? price.toLocaleString("vi-VN") + "đ/người"
+                            : "Chưa cập nhật";
+                    }
+
+                    const detailPurpose = document.getElementById("detailPurpose");
+                    if (detailPurpose) {
+                        detailPurpose.textContent = purposes.join(" · ") || "Chưa cập nhật";
+                    }
+
+                    // Tạo nhãn dịp phù hợp bằng nội dung đã lưu trong SQL
+                    const tagsElement = document.getElementById("detailTags");
+                    if (tagsElement) {
+                        tagsElement.innerHTML = "";
+                        purposes.forEach(function (purpose) {
+                            const tag = document.createElement("span");
+                            tag.className = "ft-tag-pill";
+                            tag.textContent = purpose;
+                            tagsElement.appendChild(tag);
+                        });
+                    }
+
+                    // Hiển thị tối đa ba món ăn lấy từ SQL
+                    const dishesElement = document.getElementById("detailDishes");
+                    const dishData = Array.from(
+                        restaurant.querySelectorAll(".restaurant-dish-data")
+                    );
+
+                    if (dishesElement) {
+                        dishesElement.innerHTML = "";
+
+                        if (dishData.length === 0) {
+                            dishesElement.textContent =
+                                "Nhà hàng chưa cập nhật món ăn đặc trưng.";
+                        } else {
+                            dishData.slice(0, 3).forEach(function (dish) {
+                                const dishCard = document.createElement("div");
+                                dishCard.className = "ft-dish-card";
+
+                                const dishImage = document.createElement("img");
+                                dishImage.src = dish.dataset.img || "";
+                                dishImage.alt = dish.dataset.name || "Món ăn";
+
+                                const dishName = document.createElement("div");
+                                dishName.className = "ft-dish-name";
+                                dishName.textContent = dish.dataset.name || "Món ăn";
+
+                                const dishPrice = document.createElement("div");
+                                dishPrice.className = "ft-dish-price";
+                                dishPrice.textContent =
+                                    dish.dataset.price || "Đang cập nhật";
+
+                                dishCard.appendChild(dishImage);
+                                dishCard.appendChild(dishName);
+                                dishCard.appendChild(dishPrice);
+                                dishesElement.appendChild(dishCard);
+                            });
+                        }
                     }
 
                     if (mapPinInput) {
-                        mapPinInput.value = finalMapQuery;
+                        mapPinInput.value = mapQuery;
                     }
-                    setMapLocation(finalMapQuery, finalAddress);
+                    setMapLocation(mapQuery, address);
 
                     if (detailSection) {
                         detailSection.classList.remove("d-none");
@@ -2054,7 +1839,7 @@
                         document.body.style.overflow = "hidden";
                     }
                 });
-
+            }
             const btnDetailBookNow = document.getElementById("btnDetailBookNow");
             if (btnDetailBookNow) {
                 btnDetailBookNow.addEventListener("click", function () {
@@ -2114,17 +1899,25 @@
                 const selectedCuisine = cuisineFilter.value;
                 const selectedPrice = priceFilter.value;
                 const selectedPurpose = purposeFilter.value;
+                const hasActiveFilters = searchText !== "" || selectedArea !== "" ||
+                    selectedCuisine !== "" || selectedPrice !== "" || selectedPurpose !== "";
                 let visibleCount = 0;
 
                 currentItems.forEach(function (item) {
                     const matchesText = item.textContent.toLowerCase().includes(searchText);
                     const matchesArea = selectedArea === "" || item.dataset.area === selectedArea;
-                    const matchesCuisine = selectedCuisine === "" || item.dataset.cuisine === selectedCuisine;
-                    const itemPrice = Number(item.dataset.price || 0);
+                    const matchesCuisine = selectedCuisine === "" ||
+                        (item.dataset.cuisine || "").trim().toLowerCase() === selectedCuisine.trim().toLowerCase();
+                    const rawItemPrice = Number(item.dataset.price || 0);
+                    const itemPrice = rawItemPrice >= 1000
+                        ? rawItemPrice / 1000
+                        : rawItemPrice;
                     const matchesPrice = priceMatches(itemPrice, selectedPrice);
                     const itemPurposes = (item.dataset.purpose || "").split("|");
                     const matchesPurpose = selectedPurpose === "" || itemPurposes.includes(selectedPurpose);
-                    const shouldShow = matchesText && matchesArea && matchesCuisine && matchesPrice && matchesPurpose;
+                    const matchesFilters = matchesText && matchesArea && matchesCuisine && matchesPrice && matchesPurpose;
+                    // Khi chưa lọc chỉ hiện 9 nhà hàng; khi tìm kiếm/lọc thì hiện các kết quả phù hợp.
+                    const shouldShow = matchesFilters && (hasActiveFilters || visibleCount < 9);
 
                     item.classList.toggle("d-none", !shouldShow);
                     if (shouldShow) visibleCount++;
@@ -2163,12 +1956,12 @@
                 .then(function (res) { return res.json(); })
                 .then(function (data) {
                     if (!data || !data.success || !Array.isArray(data.items)) return;
-                    const savedIds = data.items.map(function (item) { return item.Id; });
+                    const savedIds = data.items.map(function (item) { return String(item.Id || item.id || ""); });
 
                     document.querySelectorAll(".restaurant-item").forEach(function (card) {
                         const btn = card.querySelector(".favorite-button");
                         if (!btn) return;
-                        const isSaved = savedIds.includes(card.dataset.id || "");
+                        const isSaved = savedIds.includes(String(card.dataset.id || ""));
                         btn.dataset.saved = isSaved ? "true" : "false";
                         btn.textContent = isSaved ? "♥ Đã lưu" : "♡ Yêu thích";
                         btn.classList.toggle("btn-danger", isSaved);
@@ -2262,24 +2055,7 @@
                 addRestaurantOption(name, label);
             });
 
-            const additionalRestaurants = [
-                { value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(12, "Bếp Xưa Sài Gòn")))", label: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(12, "Bếp Xưa Sài Gòn"))) — Quận 3 · Món Việt" },
-                { value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(13, "Kyoto Ramen Bar")))", label: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(13, "Kyoto Ramen Bar"))) — Quận 1 · Món Nhật" },
-                { value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(14, "La Terrasse Bistro")))", label: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(14, "La Terrasse Bistro"))) — Thủ Đức · Món Âu" },
-                { value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(15, "Gangnam BBQ Garden")))", label: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(15, "Gangnam BBQ Garden"))) — Quận 7 · Món Hàn" },
-                { value: "Dimsum Bảo Lộc", label: "Dimsum Bảo Lộc — Quận 5 · Món Hoa" },
-                { value: "Làng Chả Cá Phương Nam", label: "Làng Chả Cá Phương Nam — Phú Nhuận · Món Việt" },
-                { value: "Biển Xanh Seafood", label: "Biển Xanh Seafood — Quận 4 · Hải sản" },
-                { value: "Hotpot Story Sài Gòn", label: "Hotpot Story Sài Gòn — Quận 10 · Lẩu" },
-                { value: "Green Leaf Vegetarian", label: "Green Leaf Vegetarian — Quận 1 · Món Chay" }
-            ];
-
-            additionalRestaurants.forEach(function (item) {
-                if (!isHiddenRestaurant(item.value) && bookingRestaurant.options.length - 1 < 20) {
-                    addRestaurantOption(item.value, item.label);
-                }
-            });
-
+            // Các lựa chọn đặt bàn được tạo tự động từ thẻ nhà hàng lấy từ SQL
             const urlParams = new URLSearchParams(window.location.search);
             const preselectedRestaurant = urlParams.get("restaurant");
             if (preselectedRestaurant && !isHiddenRestaurant(preselectedRestaurant) && bookingRestaurant) {
@@ -2583,102 +2359,66 @@
             const pickerSearchInput = document.getElementById("pickerSearchInput");
             const closePickerBtn = document.getElementById("closePickerBtn");
 
-            const allPickerRestaurants = [
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(1, "The Garden Bistro")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(1, "18 Nam Kỳ Khởi Nghĩa, Quận 1, TP.HCM")))",
-                    img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=400&q=80"
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(2, "Maison Steak")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(2, "123 Lê Lợi, Quận 1, TP.HCM")))",
-                    img: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=400&q=80"
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(3, "Đông Phương")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(3, "88 Trần Hưng Đạo, Quận 5, TP.HCM")))",
-                    img: "https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=400&q=80"
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(4, "Mộc Việt Quán")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(4, "215 Sư Vạn Hạnh / Võ Văn Tần, Quận 3, TP.HCM")))",
-                    img: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=400&q=80"
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(5, "Sakura Table")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(5, "45 Thái Văn Lung, Quận 1, TP.HCM")))",
-                    img: '@Url.Content("~/Content/IMG/Restaurants/restaurant-5.jpg")'
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(6, "Seoul House")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(6, "102 Nguyễn Thị Thập, Quận 7, TP.HCM")))",
-                    img: '@Url.Content("~/Content/IMG/Restaurants/restaurant-6.jpg")'
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(7, "Gánh Quê Buffet")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(7, "152 Võ Văn Tần, Quận 3, TP.HCM")))",
-                    img: '@Url.Content("~/Content/IMG/Restaurants/restaurant-7.jpg")'
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(8, "Hải Sản Bến Gió")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(8, "48 Kha Vạn Cân, TP. Thủ Đức, TP.HCM")))",
-                    img: '@Url.Content("~/Content/IMG/Restaurants/restaurant-8.jpg")'
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(9, "Lẩu Mộc Garden")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(9, "86 Nguyễn Gia Trí, Quận Bình Thạnh, TP.HCM")))",
-                    img: '@Url.Content("~/Content/IMG/Restaurants/restaurant-9.jpg")'
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(12, "Bếp Xưa Sài Gòn")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(12, "64 Trần Quốc Thảo, Quận 3, TP.HCM")))",
-                    img: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=400&q=80"
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(13, "Kyoto Ramen Bar")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(13, "29 Ngô Đức Kế, Quận 1, TP.HCM")))",
-                    img: "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=400&q=80"
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(14, "La Terrasse Bistro")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(14, "17 Xuân Thủy, Thảo Điền, TP. Thủ Đức, TP.HCM")))",
-                    img: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=400&q=80"
-                },
-                {
-                    value: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getTen(15, "Gangnam BBQ Garden")))",
-                    address: "@Html.Raw(HttpUtility.JavaScriptStringEncode(getDiaChi(15, "74 Phạm Thái Bường, Quận 7, TP.HCM")))",
-                    img: "https://images.unsplash.com/photo-1544148103-0773bf10d330?auto=format&fit=crop&w=400&q=80"
-                },
-                { value: "Dimsum Bảo Lộc", address: "312 Hồng Bàng, Quận 5, TP.HCM", img: "https://images.unsplash.com/photo-1526318896980-cf78c088247c?auto=format&fit=crop&w=400&q=80" },
-                { value: "Làng Chả Cá Phương Nam", address: "195 Phan Xích Long, Quận Phú Nhuận, TP.HCM", img: "https://images.unsplash.com/photo-1476224203421-9ac39bcb3327?auto=format&fit=crop&w=400&q=80" },
-                { value: "Biển Xanh Seafood", address: "12 Bến Vân Đồn, Quận 4, TP.HCM", img: "https://images.unsplash.com/photo-1559847844-5315695dadae?auto=format&fit=crop&w=400&q=80" },
-                { value: "Hotpot Story Sài Gòn", address: "58 Sư Vạn Hạnh, Quận 10, TP.HCM", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80" },
-                { value: "Green Leaf Vegetarian", address: "41 Nguyễn Huệ, Quận 1, TP.HCM", img: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=400&q=80" }
-            ].filter(function (r) { return !isHiddenRestaurant(r.value); });
+            // Tạo danh sách chọn nhà hàng từ các thẻ đã được tải từ SQL
+            const allPickerRestaurants = Array.from(
+                document.querySelectorAll("#restaurantList .restaurant-item")
+            ).map(function (item) {
+                const titleElement = item.querySelector(".card-title");
+                const imageElement = item.querySelector(".card-img-top");
+                return {
+                    value: titleElement ? titleElement.textContent.trim() : "",
+                    address: item.dataset.address || "Đang cập nhật địa chỉ",
+                    img: imageElement ? imageElement.getAttribute("src") || "" : ""
+                };
+            }).filter(function (restaurant) {
+                return restaurant.value.length > 0;
+            });
 
             function renderPickerList(keyword) {
                 if (!pickerList) return;
-                const q = (keyword || "").trim().toLowerCase();
-                const filtered = allPickerRestaurants.filter(function (r) {
-                    return r.value.toLowerCase().includes(q) || r.address.toLowerCase().includes(q);
+
+                const query = (keyword || "").trim().toLowerCase();
+                const filtered = allPickerRestaurants.filter(function (restaurant) {
+                    return restaurant.value.toLowerCase().includes(query) ||
+                        restaurant.address.toLowerCase().includes(query);
                 });
 
+                pickerList.innerHTML = "";
+
                 if (filtered.length === 0) {
-                    pickerList.innerHTML = '<div class="text-center text-secondary py-4 small">Không tìm thấy nhà hàng phù hợp.</div>';
+                    const emptyMessage = document.createElement("div");
+                    emptyMessage.className = "text-center text-secondary py-4 small";
+                    emptyMessage.textContent = "Không tìm thấy nhà hàng phù hợp.";
+                    pickerList.appendChild(emptyMessage);
                     return;
                 }
 
-                pickerList.innerHTML = filtered.map(function (r) {
-                    return '<button type="button" class="ft-picker-item" data-value="' + r.value.replace(/"/g, "&quot;") + '">' +
-                        '<img src="' + r.img + '" alt="' + r.value.replace(/"/g, "&quot;") + '" />' +
-                        '<div>' +
-                        '<div class="ft-picker-name">' + r.value + '</div>' +
-                        '<div class="ft-picker-addr">' + r.address + '</div>' +
-                        '</div>' +
-                        '</button>';
-                }).join("");
-            }
+                filtered.forEach(function (restaurant) {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "ft-picker-item";
+                    button.dataset.value = restaurant.value;
 
+                    const image = document.createElement("img");
+                    image.src = restaurant.img;
+                    image.alt = restaurant.value;
+
+                    const textContainer = document.createElement("div");
+                    const name = document.createElement("div");
+                    name.className = "ft-picker-name";
+                    name.textContent = restaurant.value;
+
+                    const address = document.createElement("div");
+                    address.className = "ft-picker-addr";
+                    address.textContent = restaurant.address;
+
+                    textContainer.appendChild(name);
+                    textContainer.appendChild(address);
+                    button.appendChild(image);
+                    button.appendChild(textContainer);
+                    pickerList.appendChild(button);
+                });
+            }
             function openPickerModal() {
                 if (!pickerModal) return;
                 if (pickerSearchInput) pickerSearchInput.value = "";

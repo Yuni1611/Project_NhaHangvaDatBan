@@ -12,6 +12,7 @@ using System.Web.Mvc;
 namespace Project_NhaHangvaDatBan.Controllers
 {
     // Controller quản lý tài khoản, đăng nhập/đăng ký, lịch sử đặt chỗ và danh sách nhà hàng yêu thích
+    // Controller xử lý đăng nhập, đăng ký, hồ sơ, đặt chỗ và yêu thích của khách hàng.
     public class AccountController : Controller
     {
         // Lấy chuỗi kết nối SQL Server của hệ thống FoodTable từ Web.config
@@ -233,6 +234,7 @@ ORDER BY yt.NgayLuu DESC;";
         // Xác thực đăng nhập bằng email hoặc số điện thoại, lưu quyền và điều hướng theo vai trò
         [HttpPost]
         [ValidateAntiForgeryToken]
+        // Kiểm tra thông tin đăng nhập với SQL Server và tạo phiên người dùng.
         public ActionResult DangNhap(string EmailOrPhone, string MatKhau, string returnUrl)
         {
             EmailOrPhone = (EmailOrPhone ?? "").Trim();
@@ -400,6 +402,75 @@ ORDER BY db.ThoiDiemTao DESC;";
             return View(danhSachDatBan);
         }
 
+        // Hủy lượt đặt bàn của chính người dùng khi đơn vẫn đang chờ xác nhận
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        // Nhận yêu cầu hủy đặt bàn và cập nhật trạng thái đơn của đúng tài khoản.
+        public ActionResult HuyDatBan(int maDatBan)
+        {
+            int userId;
+            if (!int.TryParse(Convert.ToString(Session["UserID"]), out userId) || userId <= 0)
+            {
+                TempData["OpenTab"] = "dangnhap";
+                TempData["ReturnUrl"] = Url.Action("LichSuDatCho", "Account");
+                return RedirectToAction("Index", "Home");
+            }
+
+            if (maDatBan <= 0)
+            {
+                TempData["BookingMessage"] = "Mã đặt bàn không hợp lệ.";
+                TempData["BookingSuccess"] = false;
+                return RedirectToAction("LichSuDatCho", "Account", new { section = "history" });
+            }
+
+            string connectionString = GetFoodTableConnectionString();
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                TempData["BookingMessage"] = "Chưa cấu hình kết nối database.";
+                TempData["BookingSuccess"] = false;
+                return RedirectToAction("LichSuDatCho", "Account", new { section = "history" });
+            }
+
+            try
+            {
+                // Chỉ cập nhật nếu đơn thuộc tài khoản này và vẫn đang chờ xác nhận
+                const string sql = @"
+UPDATE dbo.DatBan
+SET TrangThai = N'Đã hủy'
+WHERE MaDatBan = @MaDatBan
+  AND MaNguoiDung = @MaNguoiDung
+  AND TrangThai = N'Chờ xác nhận';";
+
+                int affectedRows;
+                using (var connection = new SqlConnection(connectionString))
+                using (var command = new SqlCommand(sql, connection))
+                {
+                    command.Parameters.Add("@MaDatBan", SqlDbType.Int).Value = maDatBan;
+                    command.Parameters.Add("@MaNguoiDung", SqlDbType.Int).Value = userId;
+                    connection.Open();
+                    affectedRows = command.ExecuteNonQuery();
+                }
+
+                if (affectedRows == 1)
+                {
+                    TempData["BookingMessage"] = "Đã hủy lượt đặt bàn.";
+                    TempData["BookingSuccess"] = true;
+                }
+                else
+                {
+                    TempData["BookingMessage"] = "Không thể hủy lượt đặt bàn này. Đơn có thể không thuộc tài khoản của bạn hoặc đã được nhà hàng xử lý.";
+                    TempData["BookingSuccess"] = false;
+                }
+            }
+            catch (SqlException)
+            {
+                TempData["BookingMessage"] = "Không cập nhật được trạng thái đặt bàn. Hãy kiểm tra kết nối SQL Server.";
+                TempData["BookingSuccess"] = false;
+            }
+
+            return RedirectToAction("LichSuDatCho", "Account", new { section = "history" });
+        }
+
         // Tải thông tin cá nhân của người dùng để hiển thị lên trang chỉnh sửa tài khoản
         [HttpGet]
         public ActionResult ThongTinTaiKhoan()
@@ -452,6 +523,7 @@ ORDER BY db.ThoiDiemTao DESC;";
         // Lưu thay đổi thông tin cá nhân của người dùng vào database và cập nhật Session
         [HttpPost]
         [ValidateAntiForgeryToken]
+        // Kiểm tra dữ liệu hồ sơ rồi lưu tên, email và số điện thoại vào SQL Server.
         public ActionResult ThongTinTaiKhoan(AccountProfileViewModel model)
         {
             int userId;
@@ -530,6 +602,7 @@ ORDER BY db.ThoiDiemTao DESC;";
         // Đăng ký tài khoản mới, lưu hash mật khẩu vào database và tự động đăng nhập
         [HttpPost]
         [ValidateAntiForgeryToken]
+        // Kiểm tra dữ liệu đăng ký, mã hóa mật khẩu và tạo tài khoản mới trong database.
         public ActionResult DangKy(
             string HoTen,
             string SoDienThoai,
@@ -629,6 +702,7 @@ VALUES (@HoTen, @Email, @SoDienThoai, @MatKhauHash, N'User', 1);";
         // Xử lý yêu cầu quên mật khẩu và chuyển về tab đăng nhập
         [HttpPost]
         [ValidateAntiForgeryToken]
+        // Xử lý yêu cầu đặt lại mật khẩu của tài khoản theo email.
         public ActionResult QuenMatKhau(string Email, string MatKhauMoi)
         {
             TempData["SuccessMessage"] = "Đặt lại mật khẩu thành công! Vui lòng đăng nhập.";

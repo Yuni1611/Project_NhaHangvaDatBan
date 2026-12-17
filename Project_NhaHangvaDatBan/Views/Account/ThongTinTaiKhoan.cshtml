@@ -5,6 +5,7 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
+@* Khung trang hồ sơ và liên kết quay lại khu vực tài khoản. *@
 <div class="container py-5" style="max-width: 760px;">
     <a href="@Url.Action("LichSuDatCho", "Account")"
        class="text-decoration-none">
@@ -21,6 +22,7 @@
             </div>
         }
     
+        @* Biểu mẫu cập nhật hồ sơ; dữ liệu được gửi về AccountController để lưu. *@
         @using (Html.BeginForm("ThongTinTaiKhoan", "Account", FormMethod.Post))
         {
             @Html.AntiForgeryToken()
