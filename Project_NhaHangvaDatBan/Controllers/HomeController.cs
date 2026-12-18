@@ -10,86 +10,249 @@ using System.Web.Mvc;
 
 namespace Project_NhaHangvaDatBan.Controllers
 {
+    // Dữ liệu món ăn lấy từ stored procedure dbo.usp_NhaHang_MonAn
+    // Thông tin một món ăn đặc trưng được lấy từ database.
+    public class RestaurantDishData
+    {
+        public string TenMon { get; set; }
+        public decimal GiaThamKhao { get; set; }
+        public string HinhAnh { get; set; }
+    }
+
+    // Dữ liệu nhà hàng lấy từ stored procedure dbo.usp_NhaHang_DanhSach
+    // Dữ liệu đầy đủ của một nhà hàng dùng để dựng thẻ và cửa sổ chi tiết.
+    public class RestaurantCardData
+    {
+        public int MaNhaHang { get; set; }
+        public string TenNhaHang { get; set; }
+        public string TenKhuVuc { get; set; }
+        public string TenLoaiAmThuc { get; set; }
+        public string DiaChi { get; set; }
+        public string MoTa { get; set; }
+        public string GioHoatDong { get; set; }
+        public string PhuHopVoi { get; set; }
+        public decimal GiaTrungBinh { get; set; }
+        public decimal DiemDanhGia { get; set; }
+        public int SoLuotDanhGia { get; set; }
+        public string DuongDanAnh { get; set; }
+        public bool NoiBat { get; set; }
+
+        // Các món được dùng trong cửa sổ xem chi tiết nhà hàng
+        public List<RestaurantDishData> MonAn { get; set; }
+            = new List<RestaurantDishData>();
+    }
+
+    // Thông tin nhà hàng dùng ở trang chủ và danh sách chọn đặt bàn
+    // Thông tin nhà hàng tối thiểu dùng trong danh sách chọn đặt bàn.
     public class RestaurantDbInfo
     {
         public int MaNhaHang { get; set; }
         public string TenNhaHang { get; set; }
         public string DiaChi { get; set; }
         public int TrangThai { get; set; }
+        public string BookingLabel { get; set; }
     }
 
-    // Controller điều hướng trang chủ, danh sách nhà hàng và xử lý đặt bàn
+    // Controller điều hướng trang và gọi stored procedure trong SQL
+    // Controller cung cấp trang chủ, danh sách nhà hàng và chức năng đặt bàn.
     public class HomeController : Controller
     {
         private const string GuestLastBookingSessionKey = "GuestLastBookingUtc";
         private const string GuestStatusPendingVerify = "Chờ xác thực SĐT";
         private const string MemberStatusPending = "Chờ xác nhận";
 
-        // Mở trang danh sách toàn bộ nhà hàng
+        // Mở trang danh sách nhà hàng, lấy nội dung từ stored procedure SQL
         public ActionResult DanhSachNhaHang()
         {
-            return View();
+            return View(LoadRestaurantsFromSql());
         }
 
-        // Mở trang chủ khám phá nhà hàng và đặt bàn
+        // Mở trang chủ, lấy nội dung từ stored procedure SQL
+        // Mở trang chủ và đưa dữ liệu nhà hàng từ SQL cho giao diện
         public ActionResult Index()
         {
-            var hiddenRestaurants = new List<string>();
-            var dbRestaurants = new Dictionary<int, RestaurantDbInfo>();
+            // Đọc nhà hàng và món ăn từ SQL
+            List<RestaurantCardData> restaurants = LoadRestaurantsFromSql();
 
-            ConnectionStringSettings settings = ConfigurationManager.ConnectionStrings["FoodTableDB"];
-            if (settings != null && !string.IsNullOrWhiteSpace(settings.ConnectionString))
+            // Chuẩn bị danh sách để Index.cshtml tra tên và địa chỉ theo mã
+            var dbRestaurants = new Dictionary<int, RestaurantDbInfo>();
+            var bookingRestaurants = new List<RestaurantDbInfo>();
+
+            foreach (var restaurant in restaurants)
             {
-                try
+                var restaurantInfo = new RestaurantDbInfo
                 {
-                    using (var connection = new SqlConnection(settings.ConnectionString))
+                    MaNhaHang = restaurant.MaNhaHang,
+                    TenNhaHang = restaurant.TenNhaHang,
+                    DiaChi = restaurant.DiaChi,
+                    TrangThai = 1,
+                    BookingLabel = string.IsNullOrWhiteSpace(restaurant.DiaChi)
+                        ? restaurant.TenNhaHang
+                        : restaurant.TenNhaHang + " — " + restaurant.DiaChi
+                };
+
+                dbRestaurants[restaurant.MaNhaHang] = restaurantInfo;
+                bookingRestaurants.Add(restaurantInfo);
+            }
+
+            // Cung cấp dữ liệu cho các phần đang dùng ViewBag trong Index.cshtml
+            ViewBag.DbRestaurants = dbRestaurants;
+            ViewBag.BookingRestaurants = bookingRestaurants;
+            ViewBag.HiddenRestaurants = new List<string>();
+
+            return View(restaurants);
+        }
+
+        // Đọc danh sách nhà hàng và món ăn bằng stored procedure
+        private List<RestaurantCardData> LoadRestaurantsFromSql()
+        {
+            var restaurants = new List<RestaurantCardData>();
+            var restaurantsById = new Dictionary<int, RestaurantCardData>();
+
+            ConnectionStringSettings settings =
+                ConfigurationManager.ConnectionStrings["FoodTableDB"];
+
+            if (settings == null ||
+                string.IsNullOrWhiteSpace(settings.ConnectionString))
+            {
+                ViewBag.DatabaseLoadError =
+                    "Không tìm thấy chuỗi kết nối FoodTableDB trong Web.config.";
+
+                return restaurants;
+            }
+
+            try
+            {
+                using (var connection =
+                       new SqlConnection(settings.ConnectionString))
+                {
+                    connection.Open();
+
+                    // Gọi stored procedure lấy nhà hàng, ảnh, khu vực và đánh giá
+                    using (var command = new SqlCommand(
+                        "dbo.usp_NhaHang_DanhSach",
+                        connection))
                     {
-                        connection.Open();
-                        using (var cmd = new SqlCommand(
-                            "SELECT MaNhaHang, LTRIM(RTRIM(TenNhaHang)), ISNULL(DiaChi, N''), ISNULL(TrangThai, 1) FROM dbo.NhaHang;",
-                            connection))
-                        using (var reader = cmd.ExecuteReader())
+                        command.CommandType = CommandType.StoredProcedure;
+
+                        using (var reader = command.ExecuteReader())
                         {
                             while (reader.Read())
                             {
-                                int id = reader[0] != DBNull.Value ? Convert.ToInt32(reader[0]) : 0;
-                                string name = reader[1] != DBNull.Value ? Convert.ToString(reader[1]).Trim() : "";
-                                string address = reader[2] != DBNull.Value ? Convert.ToString(reader[2]).Trim() : "";
-                                int status = reader[3] != DBNull.Value ? Convert.ToInt32(reader[3]) : 1;
+                                int restaurantId =
+                                    Convert.ToInt32(reader["MaNhaHang"]);
 
-                                if (id > 0)
+                                string openTime =
+                                    Convert.ToString(reader["GioMoCua"]);
+
+                                string closeTime =
+                                    Convert.ToString(reader["GioDongCua"]);
+
+                                string businessHours = "";
+
+                                if (!string.IsNullOrWhiteSpace(openTime) &&
+                                    !string.IsNullOrWhiteSpace(closeTime))
                                 {
-                                    dbRestaurants[id] = new RestaurantDbInfo
+                                    businessHours =
+                                        openTime + " - " + closeTime;
+                                }
+                                else if (!string.IsNullOrWhiteSpace(openTime))
+                                {
+                                    businessHours = openTime;
+                                }
+                                else if (!string.IsNullOrWhiteSpace(closeTime))
+                                {
+                                    businessHours = closeTime;
+                                }
+
+                                var restaurant = new RestaurantCardData
+                                {
+                                    MaNhaHang = restaurantId,
+                                    TenNhaHang =
+                                        Convert.ToString(reader["TenNhaHang"]),
+                                    TenKhuVuc =
+                                        Convert.ToString(reader["TenKhuVuc"]),
+                                    TenLoaiAmThuc =
+                                        Convert.ToString(reader["TenLoaiAmThuc"]),
+                                    DiaChi =
+                                        Convert.ToString(reader["DiaChi"]),
+                                    MoTa =
+                                        Convert.ToString(reader["MoTa"]),
+                                    GioHoatDong = businessHours,
+                                    PhuHopVoi =
+                                        Convert.ToString(reader["PhuHopVoi"]),
+                                    GiaTrungBinh =
+                                        Convert.ToDecimal(reader["GiaTrungBinh"]),
+                                    DiemDanhGia =
+                                        Convert.ToDecimal(reader["DiemDanhGia"]),
+                                    SoLuotDanhGia =
+                                        Convert.ToInt32(reader["SoLuotDanhGia"]),
+                                    DuongDanAnh =
+                                        Convert.ToString(reader["DuongDanAnh"]),
+                                    NoiBat =
+                                        Convert.ToBoolean(reader["NoiBat"])
+                                };
+
+                                restaurants.Add(restaurant);
+                                restaurantsById[restaurantId] = restaurant;
+                            }
+                        }
+                    }
+
+                    // Gọi stored procedure riêng lấy món ăn của các nhà hàng
+                    using (var command = new SqlCommand(
+                        "dbo.usp_NhaHang_MonAn",
+                        connection))
+                    {
+                        command.CommandType = CommandType.StoredProcedure;
+
+                        using (var reader = command.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                int restaurantId =
+                                    Convert.ToInt32(reader["MaNhaHang"]);
+
+                                // Chỉ gắn món vào nhà hàng có trong danh sách trả về
+                                if (!restaurantsById.ContainsKey(restaurantId))
+                                {
+                                    continue;
+                                }
+
+                                restaurantsById[restaurantId].MonAn.Add(
+                                    new RestaurantDishData
                                     {
-                                        MaNhaHang = id,
-                                        TenNhaHang = name,
-                                        DiaChi = address,
-                                        TrangThai = status
-                                    };
-                                }
-
-                                if (status == 0 && !string.IsNullOrWhiteSpace(name))
-                                {
-                                    hiddenRestaurants.Add(name);
-                                }
+                                        TenMon =
+                                            Convert.ToString(reader["TenMon"]),
+                                        GiaThamKhao =
+                                            Convert.ToDecimal(reader["GiaThamKhao"]),
+                                        HinhAnh =
+                                            Convert.ToString(reader["HinhAnh"])
+                                    });
                             }
                         }
                     }
                 }
-                catch (Exception ex)
-                {
-                    Trace.TraceWarning("Load restaurants failed: {0}", ex.Message);
-                }
+            }
+            catch (Exception ex)
+            {
+                // Ghi lỗi chi tiết trong Output của Visual Studio
+                Trace.TraceError(
+                    "Load restaurants from stored procedures failed: {0}",
+                    ex);
+
+                // Hiển thị thông báo chung trên giao diện
+                ViewBag.DatabaseLoadError =
+                    "Không đọc được dữ liệu nhà hàng. Kiểm tra kết nối SQL Server và các stored procedure.";
             }
 
-            ViewBag.HiddenRestaurants = hiddenRestaurants;
-            ViewBag.DbRestaurants = dbRestaurants;
-            return View();
+            return restaurants;
         }
 
-        // Cho phép đặt bàn cả khi chưa có tài khoản; tăng cường kiểm tra thông tin và bảo mật cho khách vãng lai
+        // Lưu yêu cầu đặt bàn bằng stored procedure dbo.usp_DatBan_Tao
         [HttpPost]
         [ValidateAntiForgeryToken]
+        // Kiểm tra dữ liệu đặt bàn và lưu yêu cầu mới vào SQL Server.
         public JsonResult SaveBooking(
             string restaurantName,
             string bookingDate,
@@ -100,33 +263,52 @@ namespace Project_NhaHangvaDatBan.Controllers
             string specialRequest,
             string websiteTrap)
         {
-            // 1. Chống bot tự động điền trường bẫy ẩn (honeypot)
+            // Chặn bot điền vào trường bẫy ẩn
             if (!string.IsNullOrWhiteSpace(websiteTrap))
             {
                 return BookingError("Yêu cầu không hợp lệ.", 400);
             }
 
             int loggedInUserId;
-            bool isLoggedIn = int.TryParse(Convert.ToString(Session["UserID"]), out loggedInUserId) && loggedInUserId > 0;
+            bool isLoggedIn =
+                int.TryParse(
+                    Convert.ToString(Session["UserID"]),
+                    out loggedInUserId)
+                && loggedInUserId > 0;
 
-            // 2. Giới hạn tần suất gửi yêu cầu đối với khách chưa có tài khoản (tối thiểu 60 giây/lần)
-            if (!isLoggedIn)
+            // Giới hạn khách chưa đăng nhập gửi yêu cầu liên tục
+            if (!isLoggedIn &&
+                Session[GuestLastBookingSessionKey] is DateTime)
             {
-                if (Session[GuestLastBookingSessionKey] is DateTime)
+                DateTime lastUtc =
+                    (DateTime)Session[GuestLastBookingSessionKey];
+
+                double secondsElapsed =
+                    (DateTime.UtcNow - lastUtc).TotalSeconds;
+
+                if (secondsElapsed < 60)
                 {
-                    DateTime lastUtc = (DateTime)Session[GuestLastBookingSessionKey];
-                    double secondsElapsed = (DateTime.UtcNow - lastUtc).TotalSeconds;
-                    if (secondsElapsed < 60)
-                    {
-                        int waitSeconds = Math.Max(1, (int)Math.Ceiling(60 - secondsElapsed));
-                        return BookingError("Bạn vừa gửi yêu cầu đặt bàn. Vui lòng đợi " + waitSeconds + " giây trước khi đặt tiếp.", 429);
-                    }
+                    int waitSeconds =
+                        Math.Max(
+                            1,
+                            (int)Math.Ceiling(60 - secondsElapsed));
+
+                    return BookingError(
+                        "Bạn vừa gửi yêu cầu đặt bàn. Vui lòng đợi " +
+                        waitSeconds +
+                        " giây trước khi đặt tiếp.",
+                        429);
                 }
             }
 
-            // 3. Chuẩn hóa dữ liệu đầu vào
+            // Chuẩn hóa thông tin người dùng nhập
             restaurantName = (restaurantName ?? "").Trim();
-            bookingName = Regex.Replace((bookingName ?? "").Trim(), @"\s+", " ");
+
+            bookingName = Regex.Replace(
+                (bookingName ?? "").Trim(),
+                @"\s+",
+                " ");
+
             bookingPhone = (bookingPhone ?? "").Trim();
             specialRequest = (specialRequest ?? "").Trim();
 
@@ -135,47 +317,67 @@ namespace Project_NhaHangvaDatBan.Controllers
                 return BookingError("Bạn hãy chọn nhà hàng.", 400);
             }
 
-            // Kiểm tra họ tên chặt chẽ hơn khi đặt bàn không có tài khoản
+            // Kiểm tra độ dài họ tên
             int minNameLength = isLoggedIn ? 1 : 2;
-            if (bookingName.Length < minNameLength || bookingName.Length > 120)
+
+            if (bookingName.Length < minNameLength ||
+                bookingName.Length > 120)
             {
-                return BookingError(isLoggedIn
-                    ? "Tên cần có từ 1 đến 120 ký tự."
-                    : "Vui lòng nhập đầy đủ họ tên người đặt (từ 2 đến 120 ký tự).", 400);
+                return BookingError(
+                    isLoggedIn
+                        ? "Tên cần có từ 1 đến 120 ký tự."
+                        : "Vui lòng nhập đầy đủ họ tên người đặt (từ 2 đến 120 ký tự).",
+                    400);
             }
 
-            if (!isLoggedIn && !Regex.IsMatch(bookingName, @"^[\p{L}\s.'-]+$"))
+            // Kiểm tra tên khách chưa đăng nhập
+            if (!isLoggedIn &&
+                !Regex.IsMatch(bookingName, @"^[\p{L}\s.'-]+$"))
             {
-                return BookingError("Họ tên khách đặt bàn không được chứa chữ số hoặc ký tự đặc biệt.", 400);
+                return BookingError(
+                    "Họ tên khách đặt bàn không được chứa chữ số hoặc ký tự đặc biệt.",
+                    400);
             }
 
-            // Kiểm tra số điện thoại 10 số bắt đầu bằng 0 và chặn các dãy số ảo/lặp lại
+            // Kiểm tra số điện thoại gồm 10 chữ số, bắt đầu bằng số 0
             if (!Regex.IsMatch(bookingPhone, @"^0[0-9]{9}$"))
             {
-                return BookingError("Số điện thoại cần có 10 chữ số và bắt đầu bằng số 0.", 400);
+                return BookingError(
+                    "Số điện thoại cần có 10 chữ số và bắt đầu bằng số 0.",
+                    400);
             }
 
             if (!isLoggedIn && IsSuspiciousPhoneNumber(bookingPhone))
             {
-                return BookingError("Số điện thoại có dấu hiệu không hợp lệ. Vui lòng nhập số điện thoại liên hệ thực tế.", 400);
+                return BookingError(
+                    "Số điện thoại có dấu hiệu không hợp lệ. Vui lòng nhập số điện thoại liên hệ thực tế.",
+                    400);
             }
 
-            // Kiểm tra số lượng khách (khách chưa có tài khoản giới hạn tối đa 10 khách/đơn)
+            // Khách đăng nhập được đặt tối đa 30 người; khách khác tối đa 10
             int maxGuests = isLoggedIn ? 30 : 10;
-            if (!guestCount.HasValue || guestCount.Value < 1 || guestCount.Value > maxGuests)
+
+            if (!guestCount.HasValue ||
+                guestCount.Value < 1 ||
+                guestCount.Value > maxGuests)
             {
-                return BookingError(isLoggedIn
-                    ? "Số lượng khách cần từ 1 đến 30."
-                    : "Đặt bàn không tài khoản chỉ hỗ trợ tối đa 10 khách/lần. Vui lòng đăng nhập hoặc liên hệ trực tiếp nếu đi nhóm đông hơn.", 400);
+                return BookingError(
+                    isLoggedIn
+                        ? "Số lượng khách cần từ 1 đến 30."
+                        : "Đặt bàn không tài khoản chỉ hỗ trợ tối đa 10 khách/lần. Vui lòng đăng nhập hoặc liên hệ trực tiếp nếu đi nhóm đông hơn.",
+                    400);
             }
 
             if (specialRequest.Length > 1000)
             {
-                return BookingError("Yêu cầu đặc biệt không được dài quá 1.000 ký tự.", 400);
+                return BookingError(
+                    "Yêu cầu đặc biệt không được dài quá 1.000 ký tự.",
+                    400);
             }
 
-            // 4. Kiểm tra định dạng ngày giờ, khung giờ mở cửa (10:00-22:00, bước 30 phút) và khoảng thời gian
+            // Kiểm tra định dạng ngày giờ
             DateTime bookingDateTime;
+
             if (!DateTime.TryParseExact(
                     (bookingDate ?? "") + " " + (bookingTime ?? ""),
                     "yyyy-MM-dd HH:mm",
@@ -183,167 +385,205 @@ namespace Project_NhaHangvaDatBan.Controllers
                     DateTimeStyles.None,
                     out bookingDateTime))
             {
-                return BookingError("Bạn hãy chọn ngày và giờ đặt bàn hợp lệ.", 400);
+                return BookingError(
+                    "Bạn hãy chọn ngày và giờ đặt bàn hợp lệ.",
+                    400);
             }
 
+            // Giờ đặt phải trong khoảng 10:00–22:00 theo mốc 30 phút
             TimeSpan selectedTime;
-            if (!TimeSpan.TryParseExact(bookingTime, @"hh\:mm", CultureInfo.InvariantCulture, out selectedTime) ||
+
+            if (!TimeSpan.TryParseExact(
+                    bookingTime,
+                    @"hh\:mm",
+                    CultureInfo.InvariantCulture,
+                    out selectedTime) ||
                 selectedTime < new TimeSpan(10, 0, 0) ||
                 selectedTime > new TimeSpan(22, 0, 0) ||
                 selectedTime.Minutes % 30 != 0)
             {
-                return BookingError("Giờ đặt cần trong khoảng 10:00–22:00 và theo mốc 30 phút.", 400);
+                return BookingError(
+                    "Giờ đặt cần trong khoảng 10:00–22:00 và theo mốc 30 phút.",
+                    400);
             }
 
+            // Đặt từ hiện tại trở đi và tối đa trước 60 ngày
             DateTime now = DateTime.Now;
-            DateTime minAllowedTime = isLoggedIn ? now : now.AddMinutes(30);
+            DateTime minAllowedTime =
+                isLoggedIn ? now : now.AddMinutes(30);
+
             DateTime maxAllowedTime = now.AddDays(60);
 
             if (bookingDateTime < minAllowedTime)
             {
-                return BookingError(isLoggedIn
-                    ? "Thời gian đặt bàn phải từ hiện tại trở đi."
-                    : "Đặt bàn không tài khoản cần đặt trước ít nhất 30 phút so với hiện tại.", 400);
+                return BookingError(
+                    isLoggedIn
+                        ? "Thời gian đặt bàn phải từ hiện tại trở đi."
+                        : "Đặt bàn không tài khoản cần đặt trước ít nhất 30 phút so với hiện tại.",
+                    400);
             }
 
             if (bookingDateTime > maxAllowedTime)
             {
-                return BookingError("Chỉ hỗ trợ đặt bàn trước tối đa 60 ngày.", 400);
+                return BookingError(
+                    "Chỉ hỗ trợ đặt bàn trước tối đa 60 ngày.",
+                    400);
             }
 
-            // 5. Đọc chuỗi kết nối SQL Server và lưu đơn đặt bàn
-            ConnectionStringSettings settings = ConfigurationManager.ConnectionStrings["FoodTableDB"];
-            if (settings == null || string.IsNullOrWhiteSpace(settings.ConnectionString))
+            // Lấy chuỗi kết nối để gọi stored procedure lưu đơn
+            ConnectionStringSettings settings =
+                ConfigurationManager.ConnectionStrings["FoodTableDB"];
+
+            if (settings == null ||
+                string.IsNullOrWhiteSpace(settings.ConnectionString))
             {
-                return BookingError("Website chưa được cấu hình kết nối SQL Server.", 500);
+                return BookingError(
+                    "Website chưa được cấu hình kết nối SQL Server.",
+                    500);
             }
-
-            string initialStatus = isLoggedIn ? MemberStatusPending : GuestStatusPendingVerify;
-            string guestNote = isLoggedIn
-                ? specialRequest
-                : ("[Khách chưa đăng nhập] " + specialRequest).Trim();
 
             try
             {
-                using (SqlConnection connection = new SqlConnection(settings.ConnectionString))
+                using (var connection =
+                       new SqlConnection(settings.ConnectionString))
+                using (var command = new SqlCommand(
+                    "dbo.usp_DatBan_Tao",
+                    connection))
                 {
                     connection.Open();
 
-                    int? maNhaHang = FindActiveRestaurantId(connection, restaurantName);
-                    if (!maNhaHang.HasValue)
+                    // Báo cho ADO.NET biết đây là stored procedure
+                    command.CommandType = CommandType.StoredProcedure;
+
+                    command.Parameters.Add(
+                        "@MaNguoiDung",
+                        SqlDbType.Int).Value =
+                        isLoggedIn
+                            ? (object)loggedInUserId
+                            : DBNull.Value;
+
+                    command.Parameters.Add(
+                        "@TenNhaHang",
+                        SqlDbType.NVarChar,
+                        160).Value = restaurantName;
+
+                    command.Parameters.Add(
+                        "@TenNguoiDat",
+                        SqlDbType.NVarChar,
+                        120).Value = bookingName;
+
+                    command.Parameters.Add(
+                        "@NgayGioDatBan",
+                        SqlDbType.DateTime2).Value = bookingDateTime;
+
+                    command.Parameters.Add(
+                        "@SoLuongKhach",
+                        SqlDbType.Int).Value = guestCount.Value;
+
+                    command.Parameters.Add(
+                        "@SoDienThoaiLienHe",
+                        SqlDbType.NVarChar,
+                        20).Value = bookingPhone;
+
+                    command.Parameters.Add(
+                        "@YeuCauDacBiet",
+                        SqlDbType.NVarChar,
+                        1000).Value =
+                        string.IsNullOrWhiteSpace(specialRequest)
+                            ? (object)DBNull.Value
+                            : specialRequest;
+
+                    // Nhận mã đơn đặt bàn do stored procedure trả về
+                    SqlParameter bookingIdParameter =
+                        command.Parameters.Add(
+                            "@MaDatBan",
+                            SqlDbType.Int);
+
+                    bookingIdParameter.Direction =
+                        ParameterDirection.Output;
+
+                    // Nhận trạng thái được SQL xác định
+                    SqlParameter statusParameter =
+                        command.Parameters.Add(
+                            "@TrangThai",
+                            SqlDbType.NVarChar,
+                            30);
+
+                    statusParameter.Direction =
+                        ParameterDirection.Output;
+
+                    command.ExecuteNonQuery();
+
+                    if (bookingIdParameter.Value == null ||
+                        bookingIdParameter.Value == DBNull.Value)
                     {
-                        return BookingError("Không tìm thấy nhà hàng đang hoạt động trong cơ sở dữ liệu.", 400);
+                        return BookingError(
+                            "Không lưu được yêu cầu đặt bàn.",
+                            500);
                     }
 
-                    // Với khách chưa đăng nhập, kiểm tra tránh đặt trùng nhiều đơn quanh cùng khung giờ
-                    if (!isLoggedIn && HasRecentDuplicateGuestBooking(connection, maNhaHang.Value, bookingPhone, bookingDateTime))
+                    int bookingId =
+                        Convert.ToInt32(bookingIdParameter.Value);
+
+                    string status =
+                        Convert.ToString(statusParameter.Value);
+
+                    if (!isLoggedIn)
                     {
-                        return BookingError("Số điện thoại này đã có đơn đặt bàn gần khung giờ đã chọn. Vui lòng kiểm tra lại hoặc liên hệ nhà hàng.", 409);
+                        Session[GuestLastBookingSessionKey] =
+                            DateTime.UtcNow;
                     }
 
-                    using (SqlCommand command = connection.CreateCommand())
+                    return Json(new
                     {
-                        // Lưu MaNguoiDung = NULL khi khách chưa có tài khoản (yêu cầu cột MaNguoiDung cho phép NULL)
-                        command.CommandText = @"
-INSERT INTO dbo.DatBan
-    (MaNguoiDung, MaNhaHang, TenNguoiDat, NgayGioDatBan, SoLuongKhach,
-     SoDienThoaiLienHe, YeuCauDacBiet, TrangThai)
-OUTPUT INSERTED.MaDatBan
-VALUES
-    (@MaNguoiDung, @MaNhaHang, @TenNguoiDat, @NgayGioDatBan, @SoLuongKhach,
-     @SoDienThoaiLienHe, NULLIF(@YeuCauDacBiet, N''), @TrangThai);";
-
-                        command.Parameters.Add("@MaNguoiDung", SqlDbType.Int).Value =
-                            isLoggedIn ? (object)loggedInUserId : DBNull.Value;
-                        command.Parameters.Add("@MaNhaHang", SqlDbType.Int).Value = maNhaHang.Value;
-                        command.Parameters.Add("@TenNguoiDat", SqlDbType.NVarChar, 120).Value = bookingName;
-                        command.Parameters.Add("@NgayGioDatBan", SqlDbType.DateTime2).Value = bookingDateTime;
-                        command.Parameters.Add("@SoLuongKhach", SqlDbType.Int).Value = guestCount.Value;
-                        command.Parameters.Add("@SoDienThoaiLienHe", SqlDbType.NVarChar, 20).Value = bookingPhone;
-                        command.Parameters.Add("@YeuCauDacBiet", SqlDbType.NVarChar, 1000).Value =
-                            guestNote.Length == 0 ? (object)DBNull.Value : guestNote;
-                        command.Parameters.Add("@TrangThai", SqlDbType.NVarChar, 50).Value = initialStatus;
-
-                        object savedId = command.ExecuteScalar();
-                        if (savedId == null || savedId == DBNull.Value)
-                        {
-                            return BookingError("Không lưu được yêu cầu đặt bàn.", 500);
-                        }
-
-                        if (!isLoggedIn)
-                        {
-                            Session[GuestLastBookingSessionKey] = DateTime.UtcNow;
-                        }
-
-                        int bookingId = Convert.ToInt32(savedId);
-                        return Json(new
-                        {
-                            success = true,
-                            isGuestBooking = !isLoggedIn,
-                            code = "FT" + bookingId.ToString("D6"),
-                            status = initialStatus,
-                            message = isLoggedIn
-                                ? "Yêu cầu đặt bàn đã được lưu và đang chờ nhà hàng xác nhận."
-                                : "Đơn đặt bàn (khách chưa đăng nhập) đã được ghi nhận ở trạng thái \"Chờ xác thực SĐT\". Nhà hàng sẽ kiểm tra thông tin và liên hệ xác nhận với bạn."
-                        });
-                    }
+                        success = true,
+                        isGuestBooking = !isLoggedIn,
+                        code = "FT" + bookingId.ToString("D6"),
+                        status = status,
+                        message = isLoggedIn
+                            ? "Yêu cầu đặt bàn đã được lưu và đang chờ nhà hàng xác nhận."
+                            : "Đơn đặt bàn của bạn đã được ghi nhận. Nhà hàng sẽ kiểm tra thông tin và liên hệ xác nhận."
+                    });
                 }
             }
             catch (SqlException sqlEx)
             {
-                Trace.TraceError("SaveBooking SQL error: {0}", sqlEx);
-                if (sqlEx.Number == 515)
+                Trace.TraceError(
+                    "SaveBooking stored procedure error: {0}",
+                    sqlEx);
+
+                // Các mã lỗi này được ném từ dbo.usp_DatBan_Tao
+                if (sqlEx.Number == 50001)
                 {
-                    return BookingError("Cột MaNguoiDung trong bảng DatBan đang bắt buộc NOT NULL. Hãy cho phép NULL ở cột MaNguoiDung trong SQL Server.", 500);
+                    return BookingError(
+                        "Không tìm thấy nhà hàng đang hoạt động trong cơ sở dữ liệu.",
+                        400);
                 }
-                return BookingError("Lỗi SQL (" + sqlEx.Number + "): " + sqlEx.Message, 500);
-            }
-            catch (Exception exception)
-            {
-                Trace.TraceError("SaveBooking failed: {0}", exception);
-                return BookingError("Lỗi hệ thống: " + exception.Message, 500);
-            }
-        }
 
-        private static int? FindActiveRestaurantId(SqlConnection connection, string restaurantName)
-        {
-            using (var cmd = new SqlCommand(
-                "SELECT TOP 1 MaNhaHang FROM dbo.NhaHang WHERE LTRIM(RTRIM(TenNhaHang)) = @TenNhaHang AND TrangThai = 1;",
-                connection))
-            {
-                cmd.Parameters.Add("@TenNhaHang", SqlDbType.NVarChar, 160).Value = restaurantName;
-                object result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
+                if (sqlEx.Number == 50002)
                 {
-                    return Convert.ToInt32(result);
+                    return BookingError(
+                        "Số điện thoại này đã có đơn gần khung giờ đã chọn. Vui lòng kiểm tra lại hoặc liên hệ nhà hàng.",
+                        409);
                 }
+
+                return BookingError(
+                    "Lỗi SQL (" + sqlEx.Number + "): " + sqlEx.Message,
+                    500);
             }
-            return null;
-        }
-
-        private static bool HasRecentDuplicateGuestBooking(
-            SqlConnection connection,
-            int maNhaHang,
-            string phone,
-            DateTime bookingDateTime)
-        {
-            const string sql = @"
-SELECT COUNT(1)
-FROM dbo.DatBan
-WHERE MaNhaHang = @MaNhaHang
-  AND SoDienThoaiLienHe = @SoDienThoaiLienHe
-  AND TrangThai <> N'Đã hủy'
-  AND ABS(DATEDIFF(MINUTE, NgayGioDatBan, @NgayGioDatBan)) <= 120;";
-
-            using (var cmd = new SqlCommand(sql, connection))
+            catch (Exception ex)
             {
-                cmd.Parameters.Add("@MaNhaHang", SqlDbType.Int).Value = maNhaHang;
-                cmd.Parameters.Add("@SoDienThoaiLienHe", SqlDbType.NVarChar, 20).Value = phone;
-                cmd.Parameters.Add("@NgayGioDatBan", SqlDbType.DateTime2).Value = bookingDateTime;
-                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                Trace.TraceError(
+                    "SaveBooking failed: {0}",
+                    ex);
+
+                return BookingError(
+                    "Lỗi hệ thống: " + ex.Message,
+                    500);
             }
         }
 
+        // Chặn một số số điện thoại mẫu thường dùng để thử nghiệm
         private static bool IsSuspiciousPhoneNumber(string phone)
         {
             if (string.IsNullOrEmpty(phone) || phone.Length != 10)
@@ -351,13 +591,13 @@ WHERE MaNhaHang = @MaNhaHang
                 return true;
             }
 
-            // Toàn bộ 10 chữ số giống nhau (VD: 0000000000, 0999999999)
+            // Chặn trường hợp cả 10 chữ số giống nhau
             if (new string(phone[0], 10) == phone)
             {
                 return true;
             }
 
-            // Các dãy số mẫu/ảo phổ biến
+            // Chặn một số dãy điện thoại mẫu phổ biến
             string[] blockedPhones =
             {
                 "0123456789",
@@ -383,12 +623,17 @@ WHERE MaNhaHang = @MaNhaHang
             return false;
         }
 
-        // Trả về phản hồi lỗi JSON kèm mã HTTP trạng thái tương ứng
+        // Trả lỗi JSON kèm mã trạng thái HTTP
         private JsonResult BookingError(string message, int statusCode)
         {
             Response.StatusCode = statusCode;
             Response.TrySkipIisCustomErrors = true;
-            return Json(new { success = false, message = message });
+
+            return Json(new
+            {
+                success = false,
+                message = message
+            });
         }
 
         // Mở trang giới thiệu

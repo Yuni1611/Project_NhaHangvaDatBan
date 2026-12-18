@@ -1,11 +1,33 @@
-﻿@{
-    // Thiết lập tiêu đề trang và layout chung cho trang danh sách tất cả nhà hàng
+﻿@model IEnumerable<Project_NhaHangvaDatBan.Controllers.RestaurantCardData>
+@using System
+@using System.Linq
+@using System.Globalization
+@using System.Collections.Generic
+
+@{
+    // Tiêu đề và layout chung cho trang danh sách nhà hàng
     ViewBag.Title = "Tất cả nhà hàng";
     Layout = "~/Views/Shared/_Layout.cshtml";
+
+    // Chuyển đường dẫn ảnh lấy từ SQL thành đường dẫn trình duyệt hiển thị được
+    Func<string, string> toImageUrl = delegate (string path)
+    {
+        if (String.IsNullOrWhiteSpace(path))
+            return "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80";
+
+        if (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return path;
+
+        if (!path.StartsWith("~/", StringComparison.Ordinal))
+            path = "~/" + path.TrimStart('~', '/');
+
+        return Url.Content(path);
+    };
 }
 
 <style>
-    /* Khoảng cách lề trên/dưới và font chữ chung cho trang danh sách nhà hàng */
+    /* Khoảng cách lề và font chữ chung cho trang */
     .all-restaurants-page {
         padding-top: 8px;
         padding-bottom: 32px;
@@ -29,14 +51,14 @@
             font-weight: 600;
         }
 
-    /* Tiêu đề chính của trang danh sách nhà hàng */
+    /* Tiêu đề chính */
     .section-title {
         color: #43271b;
         font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
         font-weight: 700;
     }
 
-    /* Thẻ hiển thị thông tin tóm tắt của từng nhà hàng trên lưới */
+    /* Thẻ nhà hàng */
     .restaurant-card {
         height: 100%;
         overflow: hidden;
@@ -47,13 +69,12 @@
         transition: transform .2s, box-shadow .2s;
     }
 
-        /* Hiệu ứng nhấc thẻ và tăng bóng đổ khi rê chuột */
         .restaurant-card:hover {
             transform: translateY(-4px);
             box-shadow: 0 10px 24px rgba(74, 43, 25, .15);
         }
 
-        /* Chiều cao đồng đều cho ảnh đại diện của thẻ nhà hàng */
+        /* Giữ ảnh các thẻ có cùng chiều cao */
         .restaurant-card .card-img-top {
             height: 185px;
             object-fit: cover;
@@ -65,14 +86,14 @@
             font-size: 1.05rem;
         }
 
-    /* Màu sao đánh giá của nhà hàng */
+    /* Màu sao đánh giá */
     .restaurant-rating {
         color: #d88b00;
         font-weight: 700;
         font-size: .9rem;
     }
 
-    /* Nút hành động chính tông màu gạch đặc trưng của FoodTable */
+    /* Nút chính màu gạch của FoodTable */
     .btn-food {
         color: #fff;
         background-color: #a94321;
@@ -85,14 +106,13 @@
             border-color: #873317;
         }
 
-    /* Giữ chữ nút Yêu thích và Xem chi tiết không bị xuống dòng lộn xộn */
+    /* Giữ chữ nút không xuống dòng */
     .favorite-button,
     .detail-toggle-btn {
         white-space: nowrap;
     }
 
-    /* ================= MẪU 2: MODAL OVERLAY BANNER LỚN + 2 CỘT ================= */
-    /* Lớp nền mờ phủ kín màn hình khi mở modal xem chi tiết nhà hàng */
+    /* Nền mờ phủ màn hình khi mở chi tiết nhà hàng */
     .ft-detail-overlay {
         position: fixed;
         inset: 0;
@@ -108,12 +128,11 @@
         animation: ftModalFadeIn 0.2s ease-out;
     }
 
-        /* Hiển thị modal khi gắn class is-open */
         .ft-detail-overlay.is-open {
             display: flex;
         }
 
-    /* Hiệu ứng mờ dần cho lớp nền overlay */
+    /* Hiệu ứng mở cửa sổ chi tiết */
     @@keyframes ftModalFadeIn {
         from {
             opacity: 0;
@@ -124,7 +143,6 @@
         }
     }
 
-    /* Hiệu ứng phóng nhẹ và trượt lên cho khung modal chi tiết */
     @@keyframes ftModalPopUp {
         from {
             opacity: 0;
@@ -137,7 +155,7 @@
         }
     }
 
-    /* Khung card chính của modal chi tiết nhà hàng */
+    /* Khung chính của cửa sổ chi tiết */
     .ft-m2-card {
         width: 100%;
         max-width: 920px;
@@ -150,7 +168,7 @@
         animation: ftModalPopUp 0.22s ease-out;
     }
 
-    /* Phần banner ảnh lớn ở đầu modal chi tiết */
+    /* Banner ảnh nhà hàng trong cửa sổ chi tiết */
     .ft-m2-hero {
         position: relative;
         height: 235px;
@@ -165,14 +183,14 @@
             display: block;
         }
 
-    /* Lớp phủ tối gradient trên banner để chữ trắng nổi bật */
+    /* Lớp phủ giúp chữ trên banner dễ đọc */
     .ft-m2-hero-shade {
         position: absolute;
         inset: 0;
         background: linear-gradient(180deg, rgba(18, 10, 6, 0.16) 0%, rgba(18, 10, 6, 0.86) 100%);
     }
 
-    /* Nút đóng (x) góc trên bên phải modal */
+    /* Nút đóng cửa sổ chi tiết */
     .ft-m2-close {
         position: absolute;
         top: 14px;
@@ -198,7 +216,7 @@
             transform: scale(1.06);
         }
 
-    /* Thông tin tên nhà hàng, khu vực, sao đánh giá và mức giá trên banner */
+    /* Tên, khu vực, đánh giá và giá nhà hàng trên banner */
     .ft-m2-hero-info {
         position: absolute;
         left: 24px;
@@ -234,7 +252,7 @@
         font-weight: 700;
     }
 
-    /* Nhãn nổi bật hiển thị mức giá tham khảo */
+    /* Nhãn giá tham khảo */
     .ft-m2-price-pill {
         padding: 6px 14px;
         border-radius: 999px;
@@ -245,7 +263,7 @@
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
     }
 
-    /* Bố cục 2 cột bên dưới banner: trái là mô tả + món đặc trưng, phải là bản đồ + đặt bàn */
+    /* Hai cột trong phần thân cửa sổ chi tiết */
     .ft-m2-body {
         display: grid;
         grid-template-columns: 1.22fr 0.98fr;
@@ -267,7 +285,7 @@
         margin-bottom: 6px;
     }
 
-    /* Đoạn mô tả chi tiết nhà hàng */
+    /* Mô tả nhà hàng trong cửa sổ chi tiết */
     .ft-m2-desc {
         color: #4a3a31;
         font-size: 0.95rem;
@@ -275,7 +293,7 @@
         margin-bottom: 14px;
     }
 
-    /* Lưới 3 ô hiển thị món ăn đặc trưng */
+    /* Lưới món ăn đặc trưng */
     .hd-dishes-grid {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -313,7 +331,7 @@
         margin-top: 2px;
     }
 
-    /* Cột phải modal: chứa khung bản đồ và nút đặt bàn */
+    /* Cột bản đồ và nút đặt bàn */
     .hd-map-col {
         display: flex;
         flex-direction: column;
@@ -321,7 +339,6 @@
         gap: 14px;
     }
 
-    /* Khung bản đồ nhúng kèm thanh ghim địa chỉ và dòng địa chỉ chi tiết */
     .hd-map-box {
         border: 1px solid #e5ddd3;
         border-radius: 12px;
@@ -359,7 +376,7 @@
         border-top: 1px solid #f0e8df;
     }
 
-    /* Nút điều hướng đặt bàn tại nhà hàng đang xem */
+    /* Nút đặt bàn tại nhà hàng đang xem */
     .ft-m2-book-btn {
         width: 100%;
         padding: 11px 16px;
@@ -368,7 +385,7 @@
         font-size: 0.96rem;
     }
 
-    /* Chuyển modal sang 1 cột trên màn hình nhỏ hơn 768px */
+    /* Chuyển cửa sổ chi tiết sang một cột trên màn hình nhỏ */
     @@media (max-width: 767.98px) {
         .ft-m2-hero {
             height: 200px;
@@ -380,7 +397,7 @@
         }
     }
 
-    /* Chuyển danh sách món ăn đặc trưng sang 1 cột trên màn hình rất nhỏ */
+    /* Xếp món ăn thành một cột trên màn hình rất nhỏ */
     @@media (max-width: 576px) {
         .hd-dishes-grid {
             grid-template-columns: 1fr;
@@ -396,231 +413,111 @@
         <span class="current">Tất cả nhà hàng</span>
     </div>
 
-    @* Phần đầu trang: tiêu đề, mô tả bố cục và ô tìm kiếm nhanh *@
+    @* Tiêu đề và ô tìm kiếm *@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h1 class="section-title h2 mb-1">Tất cả nhà hàng</h1>
-            
         </div>
 
         <div class="d-flex gap-2" style="min-width: 280px;">
-            <input type="search" id="searchAllInput" class="form-control" placeholder="Tìm tên nhà hàng, quận, món..." />
+            <input type="search"
+                   id="searchAllInput"
+                   class="form-control"
+                   placeholder="Tìm tên nhà hàng, quận, món..." />
         </div>
     </div>
 
-    <!-- Bố cục 4 nhà hàng / 1 hàng ngang (col-lg-3). Copy thêm các khối .restaurant-item bên dưới để đủ 20 nhà hàng (5 dòng) -->
+    <!-- Lưới bốn nhà hàng mỗi hàng -->
     <div class="row g-4" id="allRestaurantGrid">
+        @* Dựng thẻ nhà hàng bằng dữ liệu HomeController đọc từ SQL *@
+        @if (Model != null && Model.Any())
+        {
+            foreach (var r in Model)
+            {
+                // Chuẩn bị giá và thông tin hiển thị trên thẻ
+                var giaText = r.GiaTrungBinh > 0
+                    ? r.GiaTrungBinh.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ/người"
+                    : "Đang cập nhật";
 
-        <!-- 1 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="bep-xua-sai-gon"
-             data-address="64 Trần Quốc Thảo, Phường Võ Thị Sáu, Quận 3, TP.HCM"
-             data-map="64 Trần Quốc Thảo, Quận 3, TP. Hồ Chí Minh"
-             data-hours="10:00 - 22:00"
-             data-price="190.000đ/người"
-             data-purpose="Ăn gia đình · Họp nhóm">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80" alt="Bếp Xưa Sài Gòn" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">Bếp Xưa Sài Gòn</h3>
-                    <p class="text-secondary small mb-1">Quận 3 · Món Việt</p>
-                    <p class="restaurant-rating mb-2">★ 4.8 <span class="text-secondary fw-normal">(164)</span></p>
-                    <p class="card-text small">Mâm cơm Việt đậm đà vị nhà trong không gian gỗ ấm cúng.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
+                var phuHop = String.IsNullOrWhiteSpace(r.PhuHopVoi)
+                    ? "Đang cập nhật"
+                    : r.PhuHopVoi;
+
+                var anhNhaHang = toImageUrl(r.DuongDanAnh);
+                var monAn = r.MonAn ?? new List<Project_NhaHangvaDatBan.Controllers.RestaurantDishData>();
+
+                <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
+                     data-id="@r.MaNhaHang"
+                     data-address="@r.DiaChi"
+                     data-map="@r.DiaChi"
+                     data-hours="@r.GioHoatDong"
+                     data-price="@giaText"
+                     data-purpose="@phuHop">
+                    <article class="card restaurant-card">
+                        <img class="card-img-top"
+                             src="@anhNhaHang"
+                             alt="@r.TenNhaHang"
+                             loading="lazy" />
+
+                        <div class="card-body d-flex flex-column">
+                            <h3 class="card-title">@r.TenNhaHang</h3>
+                            <p class="text-secondary small mb-1">@r.TenKhuVuc · @r.TenLoaiAmThuc</p>
+
+                            <p class="restaurant-rating mb-2">
+                                ★ @r.DiemDanhGia.ToString("0.0", CultureInfo.InvariantCulture)
+                                <span class="text-secondary fw-normal">(@r.SoLuotDanhGia)</span>
+                            </p>
+
+                            <p class="card-text small">@r.MoTa</p>
+
+                            @* Đưa tối đa ba món từ SQL vào cửa sổ chi tiết *@
+                            @foreach (var mon in monAn.Take(3))
+                            {
+                                var giaMonText = mon.GiaThamKhao.ToString(
+                                    "N0",
+                                    CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+
+                                <span class="restaurant-dish-data"
+                                      hidden
+                                      data-name="@mon.TenMon"
+                                      data-price="@giaMonText"
+                                      data-img="@toImageUrl(mon.HinhAnh)"></span>
+                            }
+
+                            <div class="mt-auto d-flex gap-2 pt-2">
+                                <button class="btn btn-sm btn-outline-danger favorite-button" type="button">
+                                    ♡ Yêu thích
+                                </button>
+
+                                <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">
+                                    Xem chi tiết
+                                </button>
+                            </div>
+                        </div>
+                    </article>
                 </div>
-            </article>
-        </div>
-
-        <!-- 2 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="kyoto-ramen-bar"
-             data-address="29 Ngô Đức Kế, Phường Bến Nghé, Quận 1, TP.HCM"
-             data-map="29 Ngô Đức Kế, Quận 1, TP. Hồ Chí Minh"
-             data-hours="11:00 - 22:30"
-             data-price="240.000đ/người"
-             data-purpose="Hẹn hò · Ăn nhanh">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=900&q=80" alt="Kyoto Ramen Bar" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">Kyoto Ramen Bar</h3>
-                    <p class="text-secondary small mb-1">Quận 1 · Món Nhật</p>
-                    <p class="restaurant-rating mb-2">★ 4.7 <span class="text-secondary fw-normal">(138)</span></p>
-                    <p class="card-text small">Ramen nước dùng ninh 18 giờ, gyoza áp chảo và quầy bar kiểu Nhật.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
+            }
+        }
+        else
+        {
+            @* Thông báo nếu chưa tải được dữ liệu nhà hàng từ SQL *@
+            <div class="col-12">
+                <div class="alert alert-warning" role="alert">
+                    Chưa tải được danh sách nhà hàng. Hãy kiểm tra kết nối SQL.
                 </div>
-            </article>
-        </div>
-
-        <!-- 3 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="la-terrasse-bistro"
-             data-address="17 Xuân Thủy, Phường Thảo Điền, TP. Thủ Đức, TP.HCM"
-             data-map="17 Xuân Thủy, Thảo Điền, TP. Thủ Đức, TP. Hồ Chí Minh"
-             data-hours="08:00 - 22:30"
-             data-price="520.000đ/người"
-             data-purpose="Hẹn hò · Tiếp khách">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=900&q=80" alt="La Terrasse Bistro" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">La Terrasse Bistro</h3>
-                    <p class="text-secondary small mb-1">Thủ Đức · Món Âu</p>
-                    <p class="restaurant-rating mb-2">★ 4.9 <span class="text-secondary fw-normal">(210)</span></p>
-                    <p class="card-text small">Ẩm thực Địa Trung Hải, sân hiên thoáng mát và thực đơn rượu vang.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
-                </div>
-            </article>
-        </div>
-
-        <!-- 4 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="gangnam-bbq-garden"
-             data-address="74 Phạm Thái Bường, Phường Tân Phong, Quận 7, TP.HCM"
-             data-map="74 Phạm Thái Bường, Quận 7, TP. Hồ Chí Minh"
-             data-hours="11:00 - 23:00"
-             data-price="360.000đ/người"
-             data-purpose="Họp nhóm · Sinh nhật">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1544148103-0773bf10d330?auto=format&fit=crop&w=900&q=80" alt="Gangnam BBQ Garden" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">Gangnam BBQ Garden</h3>
-                    <p class="text-secondary small mb-1">Quận 7 · Món Hàn</p>
-                    <p class="restaurant-rating mb-2">★ 4.7 <span class="text-secondary fw-normal">(127)</span></p>
-                    <p class="card-text small">Nướng than hoa không khói, sườn bò ướp sốt lê và lẩu tokbokki.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
-                </div>
-            </article>
-        </div>
-
-        <!-- 5 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="dimsum-bao-loc"
-             data-address="312 Hồng Bàng, Phường 15, Quận 5, TP.HCM"
-             data-map="312 Hồng Bàng, Quận 5, TP. Hồ Chí Minh"
-             data-hours="07:30 - 21:30"
-             data-price="220.000đ/người"
-             data-purpose="Ăn gia đình · Họp nhóm">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1526318896980-cf78c088247c?auto=format&fit=crop&w=900&q=80" alt="Dimsum Bảo Lộc" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">Dimsum Bảo Lộc</h3>
-                    <p class="text-secondary small mb-1">Quận 5 · Món Hoa</p>
-                    <p class="restaurant-rating mb-2">★ 4.6 <span class="text-secondary fw-normal">(91)</span></p>
-                    <p class="card-text small">Hơn 40 loại dimsum tươi mỗi ngày, xá xíu mật ong và trà Ô Long.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
-                </div>
-            </article>
-        </div>
-
-        <!-- 6 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="lang-cha-ca-phuong-nam"
-             data-address="195 Phan Xích Long, Phường 2, Quận Phú Nhuận, TP.HCM"
-             data-map="195 Phan Xích Long, Quận Phú Nhuận, TP. Hồ Chí Minh"
-             data-hours="10:00 - 22:00"
-             data-price="210.000đ/người"
-             data-purpose="Ăn gia đình · Tiếp khách">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1476224203421-9ac39bcb3327?auto=format&fit=crop&w=900&q=80" alt="Làng Chả Cá Phương Nam" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">Làng Chả Cá Phương Nam</h3>
-                    <p class="text-secondary small mb-1">Phú Nhuận · Món Việt</p>
-                    <p class="restaurant-rating mb-2">★ 4.8 <span class="text-secondary fw-normal">(153)</span></p>
-                    <p class="card-text small">Chả cá lăng vàng ruộm ăn kèm thì là, bún tươi và mắm tôm pha sẵn.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
-                </div>
-            </article>
-        </div>
-
-        <!-- 7 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="bien-xanh-seafood"
-             data-address="12 Bến Vân Đồn, Phường 13, Quận 4, TP.HCM"
-             data-map="12 Bến Vân Đồn, Quận 4, TP. Hồ Chí Minh"
-             data-hours="10:30 - 23:00"
-             data-price="490.000đ/người"
-             data-purpose="Họp nhóm · Sinh nhật">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1559847844-5315695dadae?auto=format&fit=crop&w=900&q=80" alt="Biển Xanh Seafood" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">Biển Xanh Seafood</h3>
-                    <p class="text-secondary small mb-1">Quận 4 · Hải sản</p>
-                    <p class="restaurant-rating mb-2">★ 4.7 <span class="text-secondary fw-normal">(119)</span></p>
-                    <p class="card-text small">Hải sản sống chọn tại hồ, ghẹ hấp bia, ốc hương rang muối trứng.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
-                </div>
-            </article>
-        </div>
-
-        <!-- 8 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="hotpot-story-saigon"
-             data-address="58 Sư Vạn Hạnh, Phường 2, Quận 10, TP.HCM"
-             data-map="58 Sư Vạn Hạnh, Quận 10, TP. Hồ Chí Minh"
-             data-hours="10:30 - 22:30"
-             data-price="269.000đ/người"
-             data-purpose="Ăn gia đình · Họp nhóm">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=900&q=80" alt="Hotpot Story Sài Gòn" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">Hotpot Story Sài Gòn</h3>
-                    <p class="text-secondary small mb-1">Quận 10 · Lẩu</p>
-                    <p class="restaurant-rating mb-2">★ 4.6 <span class="text-secondary fw-normal">(108)</span></p>
-                    <p class="card-text small">Lẩu Thái Tomyum, lẩu Bulgogi và quầy line nhúng đa dạng cho nhóm đông.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
-                </div>
-            </article>
-        </div>
-
-        <!-- 9 -->
-        <div class="col-12 col-sm-6 col-lg-3 restaurant-item"
-             data-id="green-leaf-vegetarian"
-             data-address="41 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM"
-             data-map="41 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh"
-             data-hours="08:30 - 21:30"
-             data-price="165.000đ/người"
-             data-purpose="Hẹn hò · Ăn gia đình">
-            <article class="card restaurant-card">
-                <img class="card-img-top" src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80" alt="Green Leaf Vegetarian" />
-                <div class="card-body d-flex flex-column">
-                    <h3 class="card-title">Green Leaf Vegetarian</h3>
-                    <p class="text-secondary small mb-1">Quận 1 · Món Chay</p>
-                    <p class="restaurant-rating mb-2">★ 4.9 <span class="text-secondary fw-normal">(145)</span></p>
-                    <p class="card-text small">Thực đơn chay thanh đạm từ hạt, nấm organic và rau củ tươi ngon.</p>
-                    <div class="mt-auto d-flex gap-2 pt-2">
-                        <button class="btn btn-sm btn-outline-danger favorite-button" type="button">♡ Yêu thích</button>
-                        <button class="btn btn-sm btn-food ms-auto detail-toggle-btn" type="button">Xem chi tiết</button>
-                    </div>
-                </div>
-            </article>
-        </div>
-
+            </div>
+        }
     </div>
 
-    <!-- Mẫu 2: Khung xem chi tiết dạng nổi đè (Banner ảnh lớn phía trên + 2 cột bên dưới) -->
+    <!-- JavaScript tự tạo nút phân trang theo số nhà hàng đã tải từ SQL -->
+    <nav id="restaurantPagination"
+         class="mt-4 d-flex justify-content-center"
+         aria-label="Chuyển trang nhà hàng">
+        <ul id="restaurantPaginationList"
+            class="pagination justify-content-center mb-0"></ul>
+    </nav>
+
+    <!-- Cửa sổ xem chi tiết nhà hàng -->
     <section id="horizontalDetailBar"
              class="ft-detail-overlay"
              role="dialog"
@@ -631,7 +528,13 @@
             <div class="ft-m2-hero">
                 <img id="hdImg" src="" alt="" />
                 <div class="ft-m2-hero-shade"></div>
-                <button type="button" id="hdCloseBtn" class="ft-m2-close" aria-label="Đóng chi tiết">&times;</button>
+
+                <button type="button"
+                        id="hdCloseBtn"
+                        class="ft-m2-close"
+                        aria-label="Đóng chi tiết">
+                    &times;
+                </button>
 
                 <div class="ft-m2-hero-info">
                     <div>
@@ -642,6 +545,7 @@
                             <span id="hdRating" class="ft-m2-hero-rating"></span>
                         </div>
                     </div>
+
                     <div class="ft-m2-price-pill">
                         Giá tham khảo: <span id="hdPrice"></span>
                     </div>
@@ -653,20 +557,34 @@
                     <div id="hdTags" class="mb-2"></div>
                     <p id="hdDesc" class="ft-m2-desc"></p>
 
-                    <div class="small fw-bold mb-1" style="color:#35231a;">Món ăn đặc trưng</div>
+                    <div class="small fw-bold mb-1" style="color:#35231a;">
+                        Món ăn đặc trưng
+                    </div>
+
                     <div id="hdDishes" class="hd-dishes-grid"></div>
 
                     <div class="small text-secondary mt-2">
-                        <strong>Phù hợp:</strong> <span id="hdPurpose"></span> · <strong>Giờ mở cửa:</strong> <span id="hdHours"></span>
+                        <strong>Phù hợp:</strong>
+                        <span id="hdPurpose"></span>
+                        · <strong>Giờ mở cửa:</strong>
+                        <span id="hdHours"></span>
                     </div>
                 </div>
 
                 <div class="hd-map-col">
                     <div class="hd-map-box">
                         <div class="hd-map-search">
-                            <input type="text" id="hdMapInput" placeholder="Tìm / ghim địa chỉ" />
-                            <button type="button" id="hdPinBtn" class="btn btn-sm btn-food">Ghim</button>
+                            <input type="text"
+                                   id="hdMapInput"
+                                   placeholder="Tìm / ghim địa chỉ" />
+
+                            <button type="button"
+                                    id="hdPinBtn"
+                                    class="btn btn-sm btn-food">
+                                Ghim
+                            </button>
                         </div>
+
                         <div class="hd-map-frame">
                             <iframe id="hdMapIframe"
                                     style="width:100%;height:100%;border:0;"
@@ -674,10 +592,13 @@
                                     referrerpolicy="no-referrer-when-downgrade"
                                     src="https://maps.google.com/maps?q=TP.HCM&hl=vi&z=15&output=embed"></iframe>
                         </div>
+
                         <div id="hdMapAddress" class="hd-map-address"></div>
                     </div>
 
-                    <a id="hdBookBtn" href="@Url.Action("Index", "Home")#dat-ban" class="btn btn-food ft-m2-book-btn">
+                    <a id="hdBookBtn"
+                       href="@Url.Action("Index", "Home")#dat-ban"
+                       class="btn btn-food ft-m2-book-btn">
                         Đặt bàn tại nhà hàng này
                     </a>
                 </div>
@@ -689,65 +610,71 @@
 @section scripts {
     <script>
         (function () {
-            // Danh sách món ăn đặc trưng theo từng mã nhà hàng
-            const dishesById = {
-                "bep-xua-sai-gon": [
-                    { name: "Thịt kho tàu trứng vịt", price: "110.000đ", img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Rau muống xào tỏi xanh", price: "65.000đ", img: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Canh khổ qua nhồi thịt", price: "85.000đ", img: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=400&q=80" }
-                ],
-                "kyoto-ramen-bar": [
-                    { name: "Tonkotsu Ramen trứng lòng đào", price: "155.000đ", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Gyoza nhân thịt áp chảo", price: "75.000đ", img: "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Gà chiên Karaage giòn rụm", price: "95.000đ", img: "https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=400&q=80" }
-                ],
-                "la-terrasse-bistro": [
-                    { name: "Phi lê bò nướng sốt vang đỏ", price: "380.000đ", img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Mì nui đút lò phô mai", price: "175.000đ", img: "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Bruschetta cà chua húng quế", price: "95.000đ", img: "https://images.unsplash.com/photo-1572695157366-5e585ab2b69f?auto=format&fit=crop&w=400&q=80" }
-                ],
-                "gangnam-bbq-garden": [
-                    { name: "Dẻ sườn bò Mỹ ướp sốt lê", price: "225.000đ", img: "https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Lẩu tokbokki phô mai Hàn", price: "195.000đ", img: "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Cơm cuộn trứng cuộn rong biển", price: "85.000đ", img: "https://images.unsplash.com/photo-1553163147-622ab57be1c7?auto=format&fit=crop&w=400&q=80" }
-                ],
-                "dimsum-bao-loc": [
-                    { name: "Xíu mại tôm thịt hấp gừng", price: "68.000đ", img: "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Bánh bao kim sa tan chảy", price: "62.000đ", img: "https://images.unsplash.com/photo-1563245372-f21724e38c6d?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Chân gà tàu xì hấp xửng", price: "72.000đ", img: "https://images.unsplash.com/photo-1518492104633-130d0cc84637?auto=format&fit=crop&w=400&q=80" }
-                ],
-                "lang-cha-ca-phuong-nam": [
-                    { name: "Chả cá lăng nướng thì là", price: "185.000đ", img: "https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Lòng cá lăng xào nghệ", price: "145.000đ", img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Đậu hũ chiên giòn chấm mắm", price: "55.000đ", img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=80" }
-                ],
-                "bien-xanh-seafood": [
-                    { name: "Ghẹ xanh hấp bia sả ớt", price: "320.000đ", img: "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Ốc hương rang muối trứng mặn", price: "195.000đ", img: "https://images.unsplash.com/photo-1559737558-2bf22b72f2fb?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Mực ống nướng sa tế", price: "165.000đ", img: "https://images.unsplash.com/photo-1535140728325-a4d3707eee61?auto=format&fit=crop&w=400&q=80" }
-                ],
-                "hotpot-story-saigon": [
-                    { name: "Lẩu Thái Tomyum chua cay", price: "259.000đ", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Ba chỉ bò cuộn nhúng lẩu", price: "135.000đ", img: "https://images.unsplash.com/photo-1558030006-450675393462?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Nấm kim châm & rau tổng hợp", price: "65.000đ", img: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=400&q=80" }
-                ],
-                "green-leaf-vegetarian": [
-                    { name: "Cơm chiên hạt sen & nấm đông cô", price: "95.000đ", img: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Salad bơ & hạt điều rang", price: "89.000đ", img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=80" },
-                    { name: "Gỏi cuốn nấm & xoài xanh", price: "68.000đ", img: "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=400&q=80" }
-                ]
-            };
+            // Hiển thị 12 nhà hàng mỗi trang và tìm kiếm trong dữ liệu đã tải từ SQL
+            const items = Array.from(
+                document.querySelectorAll("#allRestaurantGrid .restaurant-item")
+            );
+            const pageSize = 12;
+            let searchTerm = "";
+            let currentPage = 1;
 
-            // Danh sách món mặc định nếu nhà hàng chưa có dữ liệu món riêng
-            const defaultDishes = [
-                { name: "Món đặc trưng 1", price: "150.000đ", img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=400&q=80" },
-                { name: "Món đặc trưng 2", price: "180.000đ", img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=80" },
-                { name: "Món đặc trưng 3", price: "120.000đ", img: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=400&q=80" }
-            ];
+            function showRestaurantPage() {
+                // Lọc các nhà hàng có thông tin khớp với từ khóa tìm kiếm
+                const matchingItems = items.filter(function (item) {
+                    return item.textContent.toLowerCase().includes(searchTerm);
+                });
 
-            // Giới hạn hiển thị tối đa 20 nhà hàng trên lưới
-            const items = Array.from(document.querySelectorAll("#allRestaurantGrid .restaurant-item"));
-            items.slice(20).forEach(function (el) { el.classList.add("d-none"); });
+                // Tính số trang sau khi tìm kiếm
+                const totalPages = Math.ceil(matchingItems.length / pageSize);
+
+                if (currentPage > totalPages) {
+                    currentPage = Math.max(totalPages, 1);
+                }
+
+                // Ẩn tất cả thẻ trước khi hiện các thẻ thuộc trang đang chọn
+                items.forEach(function (item) {
+                    item.classList.add("d-none");
+                });
+
+                const firstItemIndex = (currentPage - 1) * pageSize;
+
+                matchingItems
+                    .slice(firstItemIndex, firstItemIndex + pageSize)
+                    .forEach(function (item) {
+                        item.classList.remove("d-none");
+                    });
+
+                // Tạo nút chuyển trang theo số nhà hàng đang khớp tìm kiếm
+                const pagination = document.getElementById("restaurantPagination");
+                const paginationList = document.getElementById("restaurantPaginationList");
+
+                if (!pagination || !paginationList) return;
+
+                paginationList.innerHTML = "";
+                pagination.classList.toggle("d-none", totalPages <= 1);
+
+                for (let page = 1; page <= totalPages; page++) {
+                    const listItem = document.createElement("li");
+                    listItem.className =
+                        "page-item" + (page === currentPage ? " active" : "");
+
+                    const pageButton = document.createElement("button");
+                    pageButton.type = "button";
+                    pageButton.className = "page-link";
+                    pageButton.textContent = String(page);
+
+                    pageButton.addEventListener("click", function () {
+                        currentPage = page;
+                        showRestaurantPage();
+                    });
+
+                    listItem.appendChild(pageButton);
+                    paginationList.appendChild(listItem);
+                }
+            }
+
+            // Hiển thị trang đầu tiên khi mở danh sách nhà hàng
+            showRestaurantPage();
 
             const detailBar = document.getElementById("horizontalDetailBar");
             const closeBtn = document.getElementById("hdCloseBtn");
@@ -757,31 +684,37 @@
             const mapAddress = document.getElementById("hdMapAddress");
             const bookBtn = document.getElementById("hdBookBtn");
 
-            // Cập nhật iframe Google Maps và nhãn địa chỉ hiển thị
+            // Cập nhật bản đồ và dòng địa chỉ
             function setMap(query, label) {
                 if (mapIframe) {
-                    mapIframe.src = "https://maps.google.com/maps?q=" + encodeURIComponent(query) + "&hl=vi&z=15&output=embed";
+                    mapIframe.src =
+                        "https://maps.google.com/maps?q=" +
+                        encodeURIComponent(query) +
+                        "&hl=vi&z=15&output=embed";
                 }
+
                 if (mapAddress) {
                     mapAddress.textContent = label || query;
                 }
             }
 
-            // Ghim vị trí mới trên bản đồ khi người dùng nhập địa chỉ/tọa độ và bấm Ghim
+            // Ghim vị trí mới khi người dùng nhập địa chỉ rồi bấm Ghim
             if (pinBtn) {
                 pinBtn.addEventListener("click", function () {
-                    const q = (mapInput?.value || "").trim();
-                    if (!q) return;
-                    setMap(q, q);
+                    const query = (mapInput?.value || "").trim();
+                    if (!query) return;
+
+                    setMap(query, query);
                 });
             }
 
-            // Đóng modal chi tiết nhà hàng và mở lại cuộn trang
+            // Đóng cửa sổ chi tiết
             function closeDetailBar() {
                 if (detailBar) {
                     detailBar.classList.remove("is-open");
                     detailBar.dataset.activeId = "";
                 }
+
                 document.body.style.overflow = "";
             }
 
@@ -789,7 +722,7 @@
                 closeBtn.addEventListener("click", closeDetailBar);
             }
 
-            // Đóng modal khi bấm ra vùng nền mờ bên ngoài card
+            // Đóng cửa sổ khi bấm ra ngoài khung
             if (detailBar) {
                 detailBar.addEventListener("click", function (event) {
                     if (event.target === detailBar) {
@@ -798,85 +731,151 @@
                 });
             }
 
-            // Đóng modal khi nhấn phím Escape
+            // Đóng cửa sổ khi nhấn Escape
             document.addEventListener("keydown", function (event) {
-                if (event.key === "Escape" && detailBar && detailBar.classList.contains("is-open")) {
+                if (event.key === "Escape" &&
+                    detailBar &&
+                    detailBar.classList.contains("is-open")) {
                     closeDetailBar();
                 }
             });
 
-            // Đổ dữ liệu nhà hàng được chọn vào modal chi tiết và mở modal
-            document.querySelectorAll("#allRestaurantGrid .detail-toggle-btn").forEach(function (btn) {
-                btn.addEventListener("click", function () {
-                    const cardItem = btn.closest(".restaurant-item");
-                    if (!cardItem || !detailBar) return;
+            // Đưa thông tin nhà hàng vào cửa sổ chi tiết
+            document
+                .querySelectorAll("#allRestaurantGrid .detail-toggle-btn")
+                .forEach(function (button) {
+                    button.addEventListener("click", function () {
+                        const cardItem = button.closest(".restaurant-item");
+                        if (!cardItem || !detailBar) return;
 
-                    const restId = cardItem.dataset.id || "";
-                    const name = (cardItem.querySelector(".card-title")?.textContent || "").trim();
-                    const meta = (cardItem.querySelector(".text-secondary")?.textContent || "").trim();
-                    const rating = (cardItem.querySelector(".restaurant-rating")?.textContent || "").trim().replace(/\s+/g, " ");
-                    const desc = (cardItem.querySelector(".card-text")?.textContent || "").trim();
-                    const imgSrc = cardItem.querySelector(".card-img-top")?.getAttribute("src") || "";
-                    const purposeStr = cardItem.dataset.purpose || "Ăn gia đình";
+                        const restaurantId = cardItem.dataset.id || "";
+                        const name = (
+                            cardItem.querySelector(".card-title")?.textContent || ""
+                        ).trim();
+                        const meta = (
+                            cardItem.querySelector(".text-secondary")?.textContent || ""
+                        ).trim();
+                        const rating = (
+                            cardItem.querySelector(".restaurant-rating")?.textContent || ""
+                        )
+                            .trim()
+                            .replace(/\s+/g, " ");
+                        const description = (
+                            cardItem.querySelector(".card-text")?.textContent || ""
+                        ).trim();
+                        const imageUrl =
+                            cardItem.querySelector(".card-img-top")?.getAttribute("src") || "";
+                        const suitableFor =
+                            cardItem.dataset.purpose || "Đang cập nhật";
 
-                    document.getElementById("hdImg").setAttribute("src", imgSrc);
-                    document.getElementById("hdImg").setAttribute("alt", name);
-                    document.getElementById("hdName").textContent = name;
-                    document.getElementById("hdMeta").textContent = meta;
-                    document.getElementById("hdRating").textContent = rating;
-                    document.getElementById("hdDesc").textContent = desc;
-                    document.getElementById("hdPrice").textContent = cardItem.dataset.price || "Đang cập nhật";
-                    document.getElementById("hdPurpose").textContent = purposeStr;
-                    document.getElementById("hdHours").textContent = cardItem.dataset.hours || "10:00 - 22:00";
+                        document.getElementById("hdImg").setAttribute("src", imageUrl);
+                        document.getElementById("hdImg").setAttribute("alt", name);
+                        document.getElementById("hdName").textContent = name;
+                        document.getElementById("hdMeta").textContent = meta;
+                        document.getElementById("hdRating").textContent = rating;
+                        document.getElementById("hdDesc").textContent = description;
+                        document.getElementById("hdPrice").textContent =
+                            cardItem.dataset.price || "Đang cập nhật";
+                        document.getElementById("hdPurpose").textContent = suitableFor;
+                        document.getElementById("hdHours").textContent =
+                            cardItem.dataset.hours || "Đang cập nhật";
 
-                    const tagsEl = document.getElementById("hdTags");
-                    if (tagsEl) {
-                        tagsEl.innerHTML = purposeStr.split("·").map(function (t) {
-                            return '<span class="ft-tag-pill">' + t.trim() + '</span>';
-                        }).join("");
-                    }
+                        // Tạo nhãn dịp phù hợp từ dữ liệu SQL
+                        const tagsElement = document.getElementById("hdTags");
 
-                    const dishes = dishesById[restId] || defaultDishes;
-                    document.getElementById("hdDishes").innerHTML = dishes.slice(0, 3).map(function (d) {
-                        return '<div class="hd-dish-card">' +
-                            '<img src="' + d.img + '" alt="' + d.name + '" />' +
-                            '<div class="hd-dish-name">' + d.name + '</div>' +
-                            '<div class="hd-dish-price">' + d.price + '</div>' +
-                            '</div>';
-                    }).join("");
+                        if (tagsElement) {
+                            tagsElement.innerHTML = "";
 
-                    const addr = cardItem.dataset.address || "TP. Hồ Chí Minh";
-                    const mapQuery = cardItem.dataset.map || addr;
-                    if (mapInput) mapInput.value = mapQuery;
-                    setMap(mapQuery, addr);
+                            suitableFor.split(/[|·,]/).forEach(function (tagText) {
+                                const tag = tagText.trim();
+                                if (!tag) return;
 
-                    if (bookBtn && name) {
-                        bookBtn.href = '@Url.Action("Index", "Home")' + "?restaurant=" + encodeURIComponent(name) + "#dat-ban";
-                    }
+                                const pill = document.createElement("span");
+                                pill.className = "ft-tag-pill";
+                                pill.textContent = tag;
+                                tagsElement.appendChild(pill);
+                            });
+                        }
 
-                    detailBar.dataset.activeId = restId;
-                    detailBar.classList.add("is-open");
-                    detailBar.scrollTop = 0;
-                    document.body.style.overflow = "hidden";
+                        // Hiển thị tối đa ba món lấy từ SQL
+                        const dishData = Array.from(
+                            cardItem.querySelectorAll(".restaurant-dish-data")
+                        );
+                        const dishesElement = document.getElementById("hdDishes");
+
+                        if (dishesElement) {
+                            dishesElement.innerHTML = "";
+
+                            if (dishData.length === 0) {
+                                dishesElement.textContent =
+                                    "Nhà hàng chưa cập nhật món ăn đặc trưng.";
+                            } else {
+                                dishData.slice(0, 3).forEach(function (dish) {
+                                    const dishCard = document.createElement("div");
+                                    dishCard.className = "hd-dish-card";
+
+                                    const dishImage = document.createElement("img");
+                                    dishImage.src = dish.dataset.img || "";
+                                    dishImage.alt = dish.dataset.name || "Món ăn";
+                                    dishImage.loading = "lazy";
+
+                                    const dishName = document.createElement("div");
+                                    dishName.className = "hd-dish-name";
+                                    dishName.textContent =
+                                        dish.dataset.name || "Món ăn";
+
+                                    const dishPrice = document.createElement("div");
+                                    dishPrice.className = "hd-dish-price";
+                                    dishPrice.textContent =
+                                        dish.dataset.price || "Đang cập nhật";
+
+                                    dishCard.appendChild(dishImage);
+                                    dishCard.appendChild(dishName);
+                                    dishCard.appendChild(dishPrice);
+                                    dishesElement.appendChild(dishCard);
+                                });
+                            }
+                        }
+
+                        // Cập nhật bản đồ theo địa chỉ nhà hàng
+                        const address =
+                            cardItem.dataset.address || "TP. Hồ Chí Minh";
+                        const mapQuery = cardItem.dataset.map || address;
+
+                        if (mapInput) {
+                            mapInput.value = mapQuery;
+                        }
+
+                        setMap(mapQuery, address);
+
+                        // Chuyển sang trang chủ và chọn nhà hàng này ở phần đặt bàn
+                        if (bookBtn && name) {
+                            bookBtn.href =
+                                '@Url.Action("Index", "Home")' +
+                                "?restaurant=" +
+                                encodeURIComponent(name) +
+                                "#dat-ban";
+                        }
+
+                        detailBar.dataset.activeId = restaurantId;
+                        detailBar.classList.add("is-open");
+                        detailBar.scrollTop = 0;
+                        document.body.style.overflow = "hidden";
+                    });
                 });
-            });
 
-            // Lọc danh sách nhà hàng theo từ khóa nhập vào ô tìm kiếm
+            // Tìm kiếm nhà hàng; bắt đầu lại từ trang 1 sau mỗi lần tìm
             const searchInput = document.getElementById("searchAllInput");
+
             if (searchInput) {
                 searchInput.addEventListener("input", function () {
-                    const q = searchInput.value.trim().toLowerCase();
-                    let shown = 0;
-                    items.forEach(function (item) {
-                        const match = item.textContent.toLowerCase().includes(q);
-                        const allow = match && shown < 20;
-                        item.classList.toggle("d-none", !allow);
-                        if (allow) shown++;
-                    });
+                    searchTerm = searchInput.value.trim().toLowerCase();
+                    currentPage = 1;
+                    showRestaurantPage();
                 });
             }
 
-            // Cập nhật giao diện nút Yêu thích theo trạng thái đã lưu hay chưa
+            // Cập nhật chữ và màu nút yêu thích
             function setFavoriteButtonState(button, saved) {
                 button.dataset.saved = saved ? "true" : "false";
                 button.textContent = saved ? "♥ Đã lưu" : "♡ Yêu thích";
@@ -884,85 +883,141 @@
                 button.classList.toggle("btn-outline-danger", !saved);
             }
 
-            // Đồng bộ trạng thái các nhà hàng đã lưu yêu thích từ server khi tải trang
+            // Lấy danh sách yêu thích đã lưu trên server
             fetch('@Url.Action("GetFavorites", "Account")')
-                .then(function (res) {
-                    if (!res.ok) throw new Error("HTTP " + res.status);
-                    return res.json();
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("HTTP " + response.status);
+                    }
+
+                    return response.json();
                 })
                 .then(function (data) {
                     if (!data || !data.success || !Array.isArray(data.items)) return;
-                    const savedIds = data.items.map(function (x) { return String(x.Id || x.id || ""); });
+
+                    const savedIds = data.items.map(function (item) {
+                        return String(item.Id || item.id || "");
+                    });
+
                     items.forEach(function (card) {
-                        const btn = card.querySelector(".favorite-button");
-                        if (!btn) return;
-                        const isSaved = savedIds.includes(card.dataset.id || "");
-                        setFavoriteButtonState(btn, isSaved);
+                        const button = card.querySelector(".favorite-button");
+                        if (!button) return;
+
+                        // So sánh mã nhà hàng dưới dạng chuỗi
+                        const isSaved = savedIds.includes(
+                            String(card.dataset.id || "")
+                        );
+
+                        setFavoriteButtonState(button, isSaved);
                     });
                 })
                 .catch(function () { });
 
-            // Gửi yêu cầu bật/tắt nhà hàng yêu thích khi bấm nút Yêu thích
-            document.querySelectorAll("#allRestaurantGrid .favorite-button").forEach(function (button) {
-                button.addEventListener("click", function () {
-                    const card = button.closest(".restaurant-item");
-                    if (!card || button.disabled) return;
+            // Gửi yêu cầu lưu hoặc bỏ lưu nhà hàng yêu thích
+            document
+                .querySelectorAll("#allRestaurantGrid .favorite-button")
+                .forEach(function (button) {
+                    button.addEventListener("click", function () {
+                        const card = button.closest(".restaurant-item");
+                        if (!card || button.disabled) return;
 
-                    button.disabled = true;
+                        button.disabled = true;
 
-                    const formData = new URLSearchParams();
-                    formData.append("id", card.dataset.id || "");
-                    formData.append("name", (card.querySelector(".card-title")?.textContent || "").trim());
-                    formData.append("meta", (card.querySelector(".text-secondary")?.textContent || "").trim());
-                    formData.append("image", card.querySelector(".card-img-top")?.getAttribute("src") || "");
+                        const formData = new URLSearchParams();
+                        formData.append("id", card.dataset.id || "");
+                        formData.append(
+                            "name",
+                            (card.querySelector(".card-title")?.textContent || "").trim()
+                        );
+                        formData.append(
+                            "meta",
+                            (card.querySelector(".text-secondary")?.textContent || "").trim()
+                        );
+                        formData.append(
+                            "image",
+                            card.querySelector(".card-img-top")?.getAttribute("src") || ""
+                        );
 
-                    fetch('@Url.Action("ToggleFavorite", "Account")', {
-                        method: "POST",
-                        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-                        body: formData.toString()
-                    })
-                        .then(function (res) {
-                            return res.text().then(function (txt) {
-                                let json = null;
-                                try {
-                                    json = JSON.parse(txt);
-                                } catch (e) {
-                                    throw new Error("Phản hồi từ server không hợp lệ (HTTP " + res.status + ").");
-                                }
-                                if (!res.ok && !json.requireLogin) {
-                                    throw new Error(json.message || ("Lỗi máy chủ (HTTP " + res.status + ")."));
-                                }
-                                return json;
-                            });
+                        fetch('@Url.Action("ToggleFavorite", "Account")', {
+                            method: "POST",
+                            headers: {
+                                "Content-Type":
+                                    "application/x-www-form-urlencoded; charset=UTF-8"
+                            },
+                            body: formData.toString()
                         })
-                        .then(function (data) {
-                            // Mở modal đăng nhập nếu người dùng chưa đăng nhập
-                            if (data.requireLogin) {
-                                const modalEl = document.getElementById("loginModal");
-                                if (modalEl && typeof showBootstrapModal === "function") {
-                                    if (typeof switchAccountTab === "function") switchAccountTab("dangnhap");
-                                    showBootstrapModal(modalEl);
+                            .then(function (response) {
+                                return response.text().then(function (text) {
+                                    let json;
+
+                                    try {
+                                        json = JSON.parse(text);
+                                    } catch (error) {
+                                        throw new Error(
+                                            "Phản hồi từ server không hợp lệ (HTTP " +
+                                            response.status +
+                                            ")."
+                                        );
+                                    }
+
+                                    if (!response.ok && !json.requireLogin) {
+                                        throw new Error(
+                                            json.message ||
+                                            ("Lỗi máy chủ (HTTP " +
+                                                response.status +
+                                                ").")
+                                        );
+                                    }
+
+                                    return json;
+                                });
+                            })
+                            .then(function (data) {
+                                // Mở cửa sổ đăng nhập nếu người dùng chưa đăng nhập
+                                if (data.requireLogin) {
+                                    const modalElement =
+                                        document.getElementById("loginModal");
+
+                                    if (modalElement &&
+                                        typeof showBootstrapModal === "function") {
+                                        if (typeof switchAccountTab === "function") {
+                                            switchAccountTab("dangnhap");
+                                        }
+
+                                        showBootstrapModal(modalElement);
+                                    } else {
+                                        alert(
+                                            "Vui lòng đăng nhập để lưu nhà hàng yêu thích."
+                                        );
+                                    }
+
+                                    return;
+                                }
+
+                                if (data.success) {
+                                    setFavoriteButtonState(
+                                        button,
+                                        Boolean(data.isSaved)
+                                    );
                                 } else {
-                                    alert("Vui lòng đăng nhập để lưu nhà hàng yêu thích.");
+                                    alert(
+                                        data.message ||
+                                        "Chưa lưu được nhà hàng yêu thích."
+                                    );
                                 }
-                                return;
-                            }
-
-                            if (data.success) {
-                                const saved = Boolean(data.isSaved);
-                                setFavoriteButtonState(button, saved);
-                            } else {
-                                alert(data.message || "Chưa lưu được nhà hàng yêu thích.");
-                            }
-                        })
-                        .catch(function (err) {
-                            alert(err && err.message ? err.message : "Không thể lưu nhà hàng yêu thích lúc này.");
-                        })
-                        .finally(function () {
-                            button.disabled = false;
-                        });
+                            })
+                            .catch(function (error) {
+                                alert(
+                                    error && error.message
+                                        ? error.message
+                                        : "Không thể lưu nhà hàng yêu thích lúc này."
+                                );
+                            })
+                            .finally(function () {
+                                button.disabled = false;
+                            });
+                    });
                 });
-            });
         })();
     </script>
 }

@@ -10,6 +10,7 @@ using System.Web.Mvc;
 namespace Project_NhaHangvaDatBan.Controllers
 {
     // Model dữ liệu dùng riêng cho trang quản trị Admin
+    // Dữ liệu nhà hàng mà trang quản trị dùng để hiển thị và chỉnh sửa.
     public class RestaurantManageItem
     {
         public int MaNhaHang { get; set; }
@@ -18,6 +19,7 @@ namespace Project_NhaHangvaDatBan.Controllers
         public int TrangThai { get; set; }
     }
 
+    // Gom danh sách đặt bàn, nhà hàng và bộ lọc cho màn hình Admin.
     public class AdminDashboardViewModel
     {
         public List<BookingHistoryItem> Bookings { get; set; } = new List<BookingHistoryItem>();
@@ -27,6 +29,7 @@ namespace Project_NhaHangvaDatBan.Controllers
 
     // Controller quản trị dành riêng cho tài khoản có vai trò Admin
     [AdminAuthorize]
+    // Controller dành cho Admin xem đơn đặt bàn và quản lý trạng thái nhà hàng.
     public class AdminController : Controller
     {
         // Lấy chuỗi kết nối SQL Server của hệ thống FoodTable từ Web.config
@@ -135,6 +138,7 @@ ORDER BY MaNhaHang ASC;";
         // Xác nhận hoặc đổi trạng thái đơn đặt bàn của khách hàng + lưu tin nhắn cho khách trên web
         [HttpPost]
         [ValidateAntiForgeryToken]
+        // Cập nhật trạng thái đặt bàn và lưu phản hồi của Admin xuống SQL Server.
         public ActionResult CapNhatTrangThaiDatBan(int maDatBan, string trangThaiMoi, string loiNhanAdmin = "")
         {
             var allowedStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -237,6 +241,7 @@ WHERE MaDatBan = @MaDatBan;";
         // Cập nhật tên, địa chỉ và trạng thái (Đang mở = 1 / Tạm ẩn = 0) của nhà hàng
         [HttpPost]
         [ValidateAntiForgeryToken]
+        // Lưu tên, địa chỉ hoặc trạng thái hoạt động của nhà hàng vào database.
         public ActionResult SuaNhaHang(int? id, int? maNhaHang, string tenNhaHang, string diaChi, int? trangThai)
         {
             int restaurantId = id ?? maNhaHang ?? 0;

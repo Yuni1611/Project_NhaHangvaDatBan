@@ -202,6 +202,28 @@
     .account-form {
         max-width: 560px;
     }
+
+    /* Nút hủy chỉ xuất hiện với lượt đặt bàn còn chờ nhà hàng xác nhận */
+    .booking-cancel-form {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 16px;
+    }
+
+    .booking-cancel-btn {
+        border: 1px solid #c63b2b;
+        border-radius: 7px;
+        padding: 8px 16px;
+        background: #fff;
+        color: #c63b2b;
+        font-weight: 600;
+        transition: background-color .15s ease, color .15s ease;
+    }
+
+        .booking-cancel-btn:hover {
+            background: #c63b2b;
+            color: #fff;
+        }
 </style>
 
 <div class="booking-history-page">
@@ -285,6 +307,14 @@
                 <section class="account-panel"
                          data-account-panel="history"
                          style="display:@(initialSection == "history" ? "block" : "none")">
+                    @if (TempData["BookingMessage"] != null)
+                    {
+                        var bookingSuccess = Convert.ToBoolean(TempData["BookingSuccess"] ?? false);
+                        <div class="alert @(bookingSuccess ? "alert-success" : "alert-danger") mx-3 mt-3 mb-0" role="alert">
+                            @TempData["BookingMessage"]
+                        </div>
+                    }
+
                     <div class="history-tabs">
                         <button type="button" class="history-tab-btn active" data-tab="cho-xac-nhan">Chờ xác nhận</button>
                         <button type="button" class="history-tab-btn" data-tab="da-tiep-nhan">
@@ -331,7 +361,7 @@
                                         <div>
                                             <h5 class="mb-1">@item.TenNhaHang</h5>
                                             <div class="text-muted">
-                                                Mã đặt bàn: FT@item.MaDatBan.ToString("D6")
+                                                Mã đặt bàn: FT@(item.MaDatBan.ToString("D6"))
                                             </div>
                                         </div>
                                         <span class="badge bg-light text-dark border">@item.TrangThai</span>
@@ -357,6 +387,19 @@
                                                 }
                                             </div>
                                         </div>
+                                    }
+
+                                    @* Chỉ cho phép hủy khi đơn vẫn đang chờ xác nhận *@
+                                    @if (string.Equals(item.TrangThai, "Chờ xác nhận", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <form method="post"
+                                              action="@Url.Action("HuyDatBan", "Account")"
+                                              class="booking-cancel-form"
+                                              onsubmit="return confirm('Bạn có chắc chắn muốn hủy lượt đặt bàn này không? Sau khi xác nhận, trạng thái sẽ chuyển thành Đã hủy.');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="maDatBan" value="@item.MaDatBan" />
+                                            <button type="submit" class="booking-cancel-btn">Hủy đặt bàn</button>
+                                        </form>
                                     }
                                 </article>
                             }
