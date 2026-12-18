@@ -1029,6 +1029,13 @@
             transform: translateY(-4px);
             box-shadow: 0 10px 24px rgba(48, 35, 29, 0.1) !important;
         }
+
+    .restaurant-card-description {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
 </style>
 
 @* Phần 1: Banner trình chiếu và thanh tìm kiếm nhanh *@
@@ -1238,7 +1245,7 @@
                                     &#9733; @restaurant.DiemDanhGia.ToString("0.0", CultureInfo.InvariantCulture)
                                     <span class="text-muted fw-normal">(@restaurant.SoLuotDanhGia)</span>
                                 </div>
-                                <p class="card-text small text-muted flex-grow-1">@moTa</p>
+                                <p class="card-text small text-muted flex-grow-1 restaurant-card-description">@moTa</p>
                                 <div class="d-flex gap-2 mt-2">
                                     <button type="button"
                                             class="btn btn-sm btn-food w-100 fw-semibold rec-book-btn"
@@ -1315,8 +1322,7 @@
                                 ★ @restaurant.DiemDanhGia.ToString("0.0", CultureInfo.InvariantCulture)
                                 <span class="text-secondary fw-normal">(@restaurant.SoLuotDanhGia đánh giá)</span>
                             </p>
-                            <p class="card-text">@moTa</p>
-
+                            <p class="card-text restaurant-card-description">@moTa</p>
                             @* Lưu món ăn lấy từ SQL để cửa sổ chi tiết hiển thị *@
                             @foreach (var dish in monAn.Take(3))
                             {
@@ -1721,7 +1727,7 @@
                     const nameElement = restaurant.querySelector(".card-title");
                     const metaElement = restaurant.querySelector(".text-secondary.mb-2");
                     const ratingElement = restaurant.querySelector(".restaurant-rating");
-                    const descriptionElement = restaurant.querySelector(".card-text");
+                    const descriptionElement = restaurant.querySelector(".restaurant-card-description");
                     const imageElement = restaurant.querySelector(".card-img-top");
 
                     const restaurantName = nameElement
